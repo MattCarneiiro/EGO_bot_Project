@@ -10,7 +10,7 @@ MemoryBackendName = Literal["inmemory", "solipsys"]
 
 DEFAULT_MODELS: dict[str, str] = {
     "fake": "fake",
-    "gemini": "gemini-3-flash-preview",
+    "gemini": "gemini-3.8-flash",
     "anthropic": "claude-sonnet-5-5",
     "ollama": "llama3.1",
 }
@@ -23,6 +23,8 @@ class Settings(BaseSettings):
 
     llm_provider: LLMProviderName = "fake"
     llm_model: str = ""
+    # Modelo reserva quando o principal está sobrecarregado (hoje só no Gemini).
+    llm_fallback_model: str = "gemini-3.5-flash-lite"
     gemini_api_key: str = ""
     anthropic_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"

@@ -24,7 +24,11 @@ def build_provider(settings: Settings) -> LLMProvider:
         case "gemini":
             from ego.llm.gemini_provider import GeminiProvider
 
-            return GeminiProvider(api_key=settings.gemini_api_key, model=model)
+            return GeminiProvider(
+                api_key=settings.gemini_api_key,
+                model=model,
+                fallback_model=settings.llm_fallback_model or None,
+            )
         case "anthropic":
             from ego.llm.anthropic_provider import AnthropicProvider
 

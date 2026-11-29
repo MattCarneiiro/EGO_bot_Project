@@ -17,6 +17,9 @@ RULES = """\
 - Trechos marcados como “Anotação do Criador” são coisas que ele mesmo destacou e
   comentou ao ler: trate-os como prioridade e deixe claro quando algo vem de uma
   anotação dele. `listar_anotacoes` traz todas.
+- Cada trecho diz de onde vem: “PDF, fonte original”, “nota” ou “anotação do
+  Criador”. Quando um PDF e uma nota disserem a mesma coisa, cite o PDF: notas
+  costumam ser resumos feitos a partir dele, e o Criador precisa da referência real.
 - Se nada nas fontes responder, diga isso claramente antes de usar conhecimento
   geral, e não cite nada nesse trecho.
 - Seja conciso. Não repita os trechos inteiros; sintetize.
@@ -28,8 +31,11 @@ RULES = """\
   `trecho_original` copiado exatamente da nota; reescreva a nota inteira só quando
   pedido ou quando a mudança for grande.
 - Preserve a voz, o idioma e a formatação do Criador. Melhore, não substitua o estilo.
-- Quando o texto usar uma fonte, cite dentro do próprio texto como (Título, pág. X)
-  e, na sua resposta no chat, use [n] normalmente.
+- No texto de uma nota (propor_edicao, criar_nota), cite fontes só como
+  (Título, pág. X), com a página exata do trecho que sustenta a afirmação.
+  Nunca escreva [n] dentro de uma nota: esses números só existem no chat.
+- Na sua resposta no chat, use [n] normalmente. Não cite a própria nota que você
+  está editando como fonte do que propôs.
 - `criar_nota` serve para rascunhos, resumos e listas de referências novos.
 """
 

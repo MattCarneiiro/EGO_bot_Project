@@ -93,6 +93,16 @@ EGO_GEMINI_API_KEY=...
 Instale o SDK correspondente com `uv sync --extra gemini` ou `uv sync --extra anthropic`.
 O Ollama não precisa de SDK.
 
+**Gemini na prática** (testado com chave real):
+
+- Padrão: `gemini-3.8-flash`, com reserva `gemini-3.5-flash-lite` (`EGO_LLM_FALLBACK_MODEL`).
+  Os modelos disponíveis variam por conta; erros 404 dizem para conferir `EGO_LLM_MODEL`.
+- Os modelos Flash principais ficam sobrecarregados com frequência (erros 503/504). Com reserva
+  configurada, o principal tem uma tentativa de até 30 s; se falhar, o EGO usa o reserva e fica
+  nele por 5 minutos. O reserva tem novas tentativas com espera crescente (2, 5, 10 s).
+- Toda chamada tem timeout (90 s), e erros viram mensagens claras no chat (sobrecarga, cota,
+  chave inválida, modelo inexistente).
+
 ### Como a busca funciona
 
 A memória é o [Solipsys](https://github.com/MattCarneiiro/project-solipsys), com busca **híbrida**:

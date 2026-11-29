@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from ego.chat.citations import CitationRegistry, format_locator
+from ego.chat.citations import CitationRegistry, describe_passage
 from ego.db.models import Source, SourceKind
 from ego.llm import ToolCall, ToolSpec
 from ego.services.proposals import ProposalService
@@ -171,7 +171,7 @@ class ToolBox:
                 locator=hit.locator,
                 text=hit.text,
             )
-            lines.append(f"[{n}] {title} ({format_locator(hit.locator)}): {hit.text}")
+            lines.append(f"[{n}] {title} ({describe_passage(kind, hit.locator)}): {hit.text}")
         return ToolResult("\n\n".join(lines), f"Buscando “{consulta}”")
 
     def ler_fonte(

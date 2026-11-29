@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ego.chat.agent import run_agent
-from ego.chat.citations import CitationRegistry, format_locator
+from ego.chat.citations import CitationRegistry, describe_passage
 from ego.chat.prompt import build_system, load_persona
 from ego.chat.tools import ToolBox
 from ego.core.config import Settings
@@ -162,7 +162,7 @@ class ConversationService:
                 locator=hit.locator,
                 text=hit.text,
             )
-            lines.append(f"[{n}] {title} ({format_locator(hit.locator)}): {hit.text}")
+            lines.append(f"[{n}] {title} ({describe_passage(kind, hit.locator)}): {hit.text}")
         lines.append("\nMensagem do Criador:")
         return "\n".join(lines)
 

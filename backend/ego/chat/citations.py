@@ -74,3 +74,18 @@ def format_locator(locator: dict[str, Any]) -> str:
     if par := locator.get("paragraph"):
         parts.append(f"§{par}")
     return ", ".join(parts) or "documento inteiro"
+
+
+def describe_passage(kind: SourceKind, locator: dict[str, Any]) -> str:
+    """Rótulo de um trecho para a IA: tipo da fonte + onde está.
+
+    Deixa claro o que é fonte original (PDF) e o que é nota (muitas vezes um
+    resumo feito a partir das fontes), e o que é anotação do Criador.
+    """
+    if locator.get("annotation_id"):
+        label = "anotação do Criador"
+    elif kind == SourceKind.pdf:
+        label = "PDF, fonte original"
+    else:
+        label = "nota"
+    return f"{label}, {format_locator(locator)}"
