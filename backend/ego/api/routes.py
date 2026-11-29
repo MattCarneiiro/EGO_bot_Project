@@ -1,4 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from typing import Annotated
+
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 
 from ego import __version__
 from ego.api.deps import ContainerDep, SourceServiceDep
@@ -8,10 +11,19 @@ from ego.api.schemas import (
     NoteUpdate,
     SearchHitOut,
     SourceDetail,
+    SourceRename,
     SourceSummary,
 )
 from ego.db.models import SourceKind
+from ego.ingest.pdf import InvalidPdf
 from ego.services.sources import SourceNotFound
+
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+
+
+def _not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "Fonte não encontrada")
+
 
 router = APIRouter(prefix="/api")
 
@@ -37,7 +49,43 @@ def get_source(source_id: str, svc: SourceServiceDep):
     try:
         return svc.get(source_id)
     except SourceNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Fonte não encontrada") from None
+        raise _not_found() from None
+
+
+@router.patch("/sources/{source_id}", response_model=SourceDetail, tags=["sources"])
+def rename_source(source_id: str, body: SourceRename, svc: SourceServiceDep):
+    try:
+        return svc.rename(source_id, body.title)
+    except SourceNotFound:
+        raise _not_found() from None
+
+
+@router.get(
+    "/sources/{source_id}/file",
+    response_class=FileResponse,
+    tags=["sources"],
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def get_source_file(source_id: str, svc: SourceServiceDep):
+    try:
+        path = svc.file_of(source_id)
+    except SourceNotFound:
+        raise _not_found() from None
+    return FileResponse(path, media_type="application/pdf")
+
+
+@router.post("/sources/pdf", response_model=SourceDetail, status_code=201, tags=["sources"])
+def upload_pdf(svc: SourceServiceDep, file: Annotated[UploadFile, File()]):
+    # Rota síncrona: extração e indexação rodam no threadpool, sem travar o servidor.
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "PDF maior que 200 MB")
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Envie um arquivo PDF")
+    try:
+        return svc.create_pdf(file.filename or "documento.pdf", data)
+    except InvalidPdf as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
 
 
 @router.delete("/sources/{source_id}", status_code=204, tags=["sources"])
@@ -45,7 +93,7 @@ def delete_source(source_id: str, svc: SourceServiceDep) -> None:
     try:
         svc.delete(source_id)
     except SourceNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Fonte não encontrada") from None
+        raise _not_found() from None
 
 
 @router.post("/notes", response_model=SourceDetail, status_code=201, tags=["notes"])
@@ -58,29 +106,25 @@ def update_note(source_id: str, body: NoteUpdate, svc: SourceServiceDep):
     try:
         return svc.update_note(source_id, title=body.title, content=body.content, tags=body.tags)
     except SourceNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nota não encontrada") from None
+        raise _not_found() from None
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from None
 
 
 @router.get("/search", response_model=list[SearchHitOut], tags=["search"])
 def search(
-    c: ContainerDep,
     svc: SourceServiceDep,
     q: str = Query(min_length=1),
     k: int = Query(default=5, ge=1, le=50),
 ):
-    hits = c.memory.search(q, k=k)
-    titles = {s.id: s for s in svc.list()}
     return [
         SearchHitOut(
             source_id=h.source_id,
-            source_title=titles[h.source_id].title,
-            source_kind=titles[h.source_id].kind,
+            source_title=title,
+            source_kind=kind,
             text=h.text,
             locator=h.locator,
             score=h.score,
         )
-        for h in hits
-        if h.source_id in titles
+        for h, title, kind in svc.search(q, k)
     ]

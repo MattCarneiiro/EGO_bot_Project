@@ -29,6 +29,7 @@ backend/                    FastAPI + SQLAlchemy (Python 3.12+, uv)
     core/config.py          configurações via .env (prefixo EGO_)
     core/container.py       monta banco, IA e memória (injeção de dependências)
     db/                     modelos (Source) e sessão SQLite
+    ingest/                 extratores por tipo de arquivo (pdf.py)
     llm/                    contrato LLMProvider + fake, gemini, anthropic, ollama
     memory/                 contrato MemoryStore + inmemory; recortadores (chunking)
     services/               regras de negócio (SourceService)
@@ -40,7 +41,9 @@ frontend/                   React + TypeScript + Vite + Tailwind + TanStack Quer
   src/
     api/                    cliente tipado gerado do OpenAPI (não editar schema.d.ts)
     app/App.tsx             layout: fontes | editor | memória
-    features/               uma pasta por funcionalidade (sources, editor, search, system)
+    features/               uma pasta por funcionalidade:
+                              sources (lista, upload), workspace (abre a fonte certa),
+                              editor (notas), reader (PDF), search, system
 ```
 
 ### Contratos que isolam as peças
@@ -105,11 +108,15 @@ cd frontend; npm run build; npm run lint
 
 - [x] **Fase 1, Fundação:** config, banco, contratos de IA e memória, notas com autosave e
       reindexação, busca, frontend tipado.
-- [ ] **Fase 2, PDFs:** upload, extração por página, leitor.
+- [x] **Fase 2, PDFs:** upload (botão ou arrastar), extração e indexação por página, leitor com
+      zoom e navegação, resultado de busca abre na página certa com o trecho destacado,
+      aviso de páginas escaneadas (sem texto).
+- [ ] OCR para páginas escaneadas.
 - [ ] **Fase 3, Chat:** RAG com citações clicáveis, streaming, conversas salvas, ferramentas
       (`buscar_memoria`, `ler_fonte`, `propor_edicao`, `criar_nota`).
 - [ ] **Fase 4, Escrita assistida:** propostas de edição com aceitar/rejeitar.
 - [ ] **Fase 5, Âncoras e painel de evidências.**
 - [ ] **Adaptador Solipsys:** depende de a lib suportar substituir/apagar trechos por fonte,
       filtrar busca por fonte e receber trechos já recortados com metadados livres.
-- [ ] Migrações com Alembic quando o schema estabilizar.
+- [ ] Migrações com Alembic quando o schema estabilizar. Até lá, mudanças no modelo exigem
+      apagar `backend/data/` (a memória é reconstruída, mas as fontes se perdem).

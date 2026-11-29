@@ -24,7 +24,7 @@ DbDep = Annotated[Session, Depends(get_db)]
 
 
 def get_source_service(container: ContainerDep, db: DbDep) -> SourceService:
-    return SourceService(db, container.memory)
+    return SourceService(db, container.memory, container.settings.files_dir)
 
 
 SourceServiceDep = Annotated[SourceService, Depends(get_source_service)]

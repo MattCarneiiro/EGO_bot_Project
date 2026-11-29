@@ -9,7 +9,7 @@ function formatLocator(hit: SearchHit): string {
   return [loc.section, loc.paragraph && `§${loc.paragraph}`].filter(Boolean).join(' · ')
 }
 
-type Props = { onOpen: (sourceId: string) => void }
+type Props = { onOpen: (hit: SearchHit) => void }
 
 /** Busca na memória. Na fase 3 este painel vira o chat com citações. */
 export function SearchPanel({ onOpen }: Props) {
@@ -48,7 +48,7 @@ export function SearchPanel({ onOpen }: Props) {
         {results.data?.map((hit, i) => (
           <button
             key={`${hit.source_id}-${i}`}
-            onClick={() => onOpen(hit.source_id)}
+            onClick={() => onOpen(hit)}
             className="block w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-3 text-left hover:border-violet-500/60"
           >
             <div className="mb-1 flex items-center justify-between gap-2 text-xs">

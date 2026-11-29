@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SourceDetail } from '../../api/client'
-import { useDeleteSource, useSource, useUpdateNote } from '../sources/api'
+import { useDeleteSource, useUpdateNote } from '../sources/api'
 
 const AUTOSAVE_MS = 800
 
-type Props = { id: string; onDeleted: () => void }
+type Props = { note: SourceDetail; onDeleted: () => void }
 
-export function NoteEditor({ id, onDeleted }: Props) {
-  const source = useSource(id)
-
-  if (source.isLoading) return <Centered>Carregando…</Centered>
-  if (source.isError || !source.data) return <Centered>Fonte não encontrada.</Centered>
-  if (source.data.kind !== 'note') return <Centered>Leitor de PDF chega na fase 2.</Centered>
-
-  // key: reinicia o estado local ao trocar de nota.
-  return <Editor key={id} note={source.data} onDeleted={onDeleted} />
-}
-
-function Editor({ note, onDeleted }: { note: SourceDetail; onDeleted: () => void }) {
+export function NoteEditor({ note, onDeleted }: Props) {
   const [title, setTitle] = useState(note.title)
   const [content, setContent] = useState(note.content)
   const update = useUpdateNote(note.id)
@@ -72,8 +61,4 @@ function Editor({ note, onDeleted }: { note: SourceDetail; onDeleted: () => void
       />
     </div>
   )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full items-center justify-center text-sm text-zinc-500">{children}</div>
 }

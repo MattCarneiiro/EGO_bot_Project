@@ -56,3 +56,35 @@ def chunk_markdown(text: str, max_chars: int = 1200) -> list[ChunkIn]:
         buf.append(block)
     flush()
     return chunks
+
+
+def chunk_pages(pages: list[str], max_chars: int = 1200, overlap: int = 200) -> list[ChunkIn]:
+    """Divide um documento paginado. Cada trecho fica dentro de uma página só,
+    para que a citação aponte para a página exata. Páginas longas viram
+    janelas com sobreposição, cortadas em fim de frase ou espaço."""
+    chunks: list[ChunkIn] = []
+    for page_num, raw in enumerate(pages, start=1):
+        text = " ".join(raw.split())
+        start = 0
+        while start < len(text):
+            end = min(start + max_chars, len(text))
+            if end < len(text):
+                end = _best_cut(text, start, end)
+            chunks.append(ChunkIn(text=text[start:end].strip(), locator={"page": page_num}))
+            if end >= len(text):
+                break
+            start = max(end - overlap, start + 1)
+            # Começa a próxima janela numa palavra inteira.
+            while start < end and not text[start - 1].isspace():
+                start += 1
+    return [c for c in chunks if c.text]
+
+
+def _best_cut(text: str, start: int, end: int) -> int:
+    window = text[start:end]
+    floor = len(window) // 2
+    for sep in (". ", "? ", "! ", "; ", " "):
+        i = window.rfind(sep)
+        if i >= floor:
+            return start + i + len(sep)
+    return end

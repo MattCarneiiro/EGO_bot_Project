@@ -21,6 +21,7 @@ class SourceSummary(BaseModel):
     kind: SourceKind
     title: str
     tags: list[str]
+    meta: dict[str, Any]
     created_at: datetime
     updated_at: datetime
     indexed_at: datetime | None
@@ -40,6 +41,10 @@ class NoteUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     content: str | None = None
     tags: list[str] | None = None
+
+
+class SourceRename(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
 
 
 class SearchHitOut(BaseModel):

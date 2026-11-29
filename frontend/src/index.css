@@ -6,6 +6,13 @@ body,
   height: 100%;
 }
 
+/* Destaque de resultado de busca dentro do PDF (camada de texto é transparente). */
+.react-pdf__Page__textContent mark.ego-hit {
+  background: rgb(139 92 246 / 0.35);
+  color: transparent;
+  border-radius: 2px;
+}
+
 body {
   margin: 0;
   font-family: ui-sans-serif, system-ui, sans-serif;

@@ -10,6 +10,8 @@ dependencies = [
     "pydantic-settings>=2.6",
     "sqlalchemy>=2.0.36",
     "httpx>=0.28",
+    "pypdf>=7.2.0",
+    "python-multipart>=0.0.34",
 ]
 
 [project.optional-dependencies]

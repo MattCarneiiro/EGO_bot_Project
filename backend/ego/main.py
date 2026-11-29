@@ -19,7 +19,7 @@ def create_app(container: Container | None = None) -> FastAPI:
         c = container or build_container(get_settings())
         app.state.container = c
         with c.sessions() as db:
-            n = SourceService(db, c.memory).reindex_all()
+            n = SourceService(db, c.memory, c.settings.files_dir).reindex_all()
         log.info(
             "EGO pronto: llm=%s/%s memória=%s (%d trechos)",
             c.llm.name,
