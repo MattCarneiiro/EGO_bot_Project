@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from ego.core.container import Container
+from ego.services.annotations import AnnotationService
 from ego.services.conversations import ConversationService
 from ego.services.sources import SourceService
 
@@ -41,3 +42,11 @@ def get_conversation_service(container: ContainerDep, db: DbDep) -> Conversation
 
 
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+
+
+def get_annotation_service(container: ContainerDep, db: DbDep) -> AnnotationService:
+    sources = SourceService(db, container.memory, container.settings.files_dir)
+    return AnnotationService(db, sources)
+
+
+AnnotationServiceDep = Annotated[AnnotationService, Depends(get_annotation_service)]

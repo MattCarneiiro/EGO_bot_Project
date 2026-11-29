@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ego.chat.citations import Citation
-from ego.db.models import SourceKind
+from ego.db.models import AnnotationColor, SourceKind
 
 
 class HealthOut(BaseModel):
@@ -93,3 +93,32 @@ class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=20_000)
     # Fonte aberta na tela, para o EGO entender "isso", "este PDF".
     active_source_id: str | None = None
+
+
+class AnnotationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    source_id: str
+    page: int | None
+    quote: str
+    comment: str
+    color: AnnotationColor
+    created_at: datetime
+    updated_at: datetime
+
+
+class AnnotationWithSource(AnnotationOut):
+    source_title: str = ""
+
+
+class AnnotationCreate(BaseModel):
+    quote: str = Field(min_length=1)
+    page: int | None = None
+    comment: str = ""
+    color: AnnotationColor = AnnotationColor.yellow
+
+
+class AnnotationUpdate(BaseModel):
+    comment: str | None = None
+    color: AnnotationColor | None = None

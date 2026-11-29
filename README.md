@@ -113,6 +113,18 @@ A memória é o [Solipsys](https://github.com/MattCarneiiro/project-solipsys), c
 Num teste com 10 perguntas em português sobre um acervo PT/EN de artigos de treino, o artigo certo
 ficou entre os 3 primeiros em 10/10 (antes, só palavra-chave: 6/10).
 
+### Anotações
+
+Selecione um trecho no leitor de PDF: aparece uma barrinha com 4 cores e "Comentar". O destaque
+é salvo com a página e o texto, e reaparece na página sempre que você voltar (é reencontrado pelo
+texto, então funciona em qualquer zoom). O painel "Anotações" lista os destaques do PDF, com
+comentário editável, troca de cor e atalho para a página.
+
+As anotações de cada fonte ficam na memória como um item à parte (`<id>#ann`): anotar não
+reprocessa o PDF. Na busca e no chat elas aparecem como **sua anotação** e sobem um pouco no
+ranking. "Virar nota" cria uma nota markdown com todas as citações (página incluída) e seus
+comentários, ponto de partida para escrever.
+
 ### Como o chat funciona
 
 1. A mensagem é salva e o EGO busca os trechos mais relevantes em todas as fontes.
@@ -153,7 +165,10 @@ cd frontend; npm run build; npm run lint
 - [ ] Streaming token a token (hoje o texto chega inteiro quando o modelo termina).
 - [ ] **Fase 4, Escrita assistida:** ferramentas `propor_edicao` e `criar_nota`, propostas de
       edição com aceitar/rejeitar.
-- [ ] **Fase 5, Âncoras e painel de evidências.**
+- [x] **Anotações nos PDFs:** selecionar texto e destacar em 4 cores, comentar, painel por PDF,
+      destaques entram na busca e no chat como "sua anotação" (com prioridade no ranking),
+      ferramenta `listar_anotacoes`, "Virar nota" junta destaques e comentários numa nota.
+- [ ] Anotações em notas; visão de todas as anotações; filtrar por cor.
 - [x] **Busca por sentido (Solipsys 0.3):** embeddings multilíngues locais + palavra exata,
       variedade de fontes nos resultados, título como contexto, reindexação incremental.
 - [ ] Publicar o Solipsys (tag/PyPI ou dependência git) para não depender da pasta vizinha.

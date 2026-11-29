@@ -12,12 +12,27 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ego.db.models import PAGE_BREAK, Source, SourceKind
+from ego.db.models import PAGE_BREAK, Annotation, Source, SourceKind
 from ego.ingest.pdf import extract_pdf
 from ego.memory import ChunkIn, MemoryStore, SearchHit
 from ego.memory.chunking import CHUNKER_VERSION, chunk_markdown, chunk_pages
 
 log = logging.getLogger(__name__)
+
+# As anotações de uma fonte ficam na memória como uma "pseudo-fonte" à parte:
+# anotar reindexa só a lista de anotações, não o PDF inteiro.
+ANNOTATIONS_SUFFIX = "#ann"
+# Anotações são o que o Criador marcou como importante: sobem um pouco no ranking.
+ANNOTATION_BOOST = 1.15
+
+
+def annotations_memory_id(source_id: str) -> str:
+    return source_id + ANNOTATIONS_SUFFIX
+
+
+def owner_of(memory_id: str) -> str:
+    """Id da fonte dona de um id de memória (a própria fonte ou suas anotações)."""
+    return memory_id.removesuffix(ANNOTATIONS_SUFFIX)
 
 
 class SourceNotFound(LookupError):
@@ -56,8 +71,34 @@ class SourceService:
     def search(
         self, query: str, k: int = 5, max_per_source: int | None = None
     ) -> list[tuple[SearchHit, str, SourceKind]]:
-        """Busca na memória e anexa título/tipo da fonte (sem carregar o conteúdo)."""
-        hits = self.memory.search(query, k=k, max_per_source=max_per_source)
+        """Busca na memória e anexa título/tipo da fonte (sem carregar o conteúdo).
+
+        Trechos de anotações voltam com o id da fonte dona e `annotation_id`
+        no locator. `max_per_source` vale para a fonte dona: PDF e anotações
+        dele somam juntos."""
+        # Pede a mais: o limite por fonte é reaplicado depois de juntar dona e anotações.
+        raw = self.memory.search(query, k=k * 2, max_per_source=max_per_source)
+        merged = [
+            h.model_copy(
+                update={
+                    "source_id": owner_of(h.source_id),
+                    "score": min(1.0, round(h.score * ANNOTATION_BOOST, 4)),
+                }
+            )
+            if h.source_id.endswith(ANNOTATIONS_SUFFIX)
+            else h
+            for h in raw
+        ]
+        merged.sort(key=lambda h: h.score, reverse=True)
+        hits: list[SearchHit] = []
+        per_source: dict[str, int] = {}
+        for h in merged:
+            if max_per_source and per_source.get(h.source_id, 0) >= max_per_source:
+                continue
+            per_source[h.source_id] = per_source.get(h.source_id, 0) + 1
+            hits.append(h)
+            if len(hits) == k:
+                break
         ids = {h.source_id for h in hits}
         rows = self.db.execute(
             select(Source.id, Source.title, Source.kind).where(Source.id.in_(ids))
@@ -140,13 +181,16 @@ class SourceService:
         src = self.get(source_id)
         if title != src.title:
             src.title = title
-            self._reindex(src)  # o título entra na busca como contexto
+            # O título entra na busca como contexto, inclusive das anotações.
+            self._reindex(src)
+            self.reindex_annotations(src)
         self.db.commit()
         return src
 
     def delete(self, source_id: str) -> None:
         src = self.get(source_id)
         self.memory.delete(src.id)
+        self.memory.delete(annotations_memory_id(src.id))
         if src.file_path:
             (self.files_dir / src.file_path).unlink(missing_ok=True)
         self.db.delete(src)
@@ -168,6 +212,11 @@ class SourceService:
                 log.info("Indexando “%s”", src.title)
                 self._reindex(src)
                 reindexed += 1
+            if src.annotations:
+                ann_id = annotations_memory_id(src.id)
+                seen.add(ann_id)
+                if indexed.get(ann_id) != self.annotations_fingerprint(src):
+                    self.reindex_annotations(src)
         orphans = set(indexed) - seen
         for sid in orphans:
             self.memory.delete(sid)
@@ -179,6 +228,31 @@ class SourceService:
         """Muda sempre que o que vai para a memória mudaria."""
         raw = f"{CHUNKER_VERSION}|{src.kind}|{src.title}|{','.join(src.tags)}|{src.content}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def annotations_fingerprint(src: Source) -> str:
+        parts = [CHUNKER_VERSION, src.title] + [
+            f"{a.id}|{a.page}|{a.quote}|{a.comment}" for a in src.annotations
+        ]
+        return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+    def reindex_annotations(self, src: Source) -> int:
+        """Reindexa as anotações da fonte (ou remove do índice, se não houver)."""
+        mem_id = annotations_memory_id(src.id)
+        if not src.annotations:
+            self.memory.delete(mem_id)
+            return 0
+        chunks = [
+            ChunkIn(text=annotation_text(a.quote, a.comment), locator=annotation_locator(a))
+            for a in src.annotations
+        ]
+        return self.memory.index(
+            mem_id,
+            chunks,
+            tags=src.tags,
+            context=f"Anotação do Criador em {src.title}",
+            fingerprint=self.annotations_fingerprint(src),
+        )
 
     def _chunks(self, src: Source) -> list[ChunkIn]:
         match src.kind:
@@ -198,3 +272,16 @@ class SourceService:
         )
         src.indexed_at = datetime.now(UTC)
         return n
+
+
+def annotation_text(quote: str, comment: str) -> str:
+    """Como uma anotação aparece para a busca e para a IA."""
+    quote_line = f"“{quote}”"
+    return f"{comment.strip()}\n\n{quote_line}" if comment.strip() else quote_line
+
+
+def annotation_locator(a: Annotation) -> dict:
+    loc: dict = {"annotation_id": a.id}
+    if a.page:
+        loc["page"] = a.page
+    return loc

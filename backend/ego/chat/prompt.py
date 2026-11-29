@@ -14,6 +14,9 @@ RULES = """\
 - Se os trechos não bastarem, use `buscar_memoria` com outros termos, ou
   `ler_fonte` para ler uma fonte (ou páginas) inteira. `listar_fontes` mostra
   tudo o que existe.
+- Trechos marcados como “Anotação do Criador” são coisas que ele mesmo destacou e
+  comentou ao ler: trate-os como prioridade e deixe claro quando algo vem de uma
+  anotação dele. `listar_anotacoes` traz todas.
 - Se nada nas fontes responder, diga isso claramente antes de usar conhecimento
   geral, e não cite nada nesse trecho.
 - Seja conciso. Não repita os trechos inteiros; sintetize.

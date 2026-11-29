@@ -64,6 +64,12 @@ class Source(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
     indexed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
+    annotations: Mapped[list["Annotation"]] = relationship(
+        back_populates="source",
+        cascade="all, delete-orphan",
+        order_by="(Annotation.page, Annotation.created_at)",
+    )
+
     @property
     def pages(self) -> list[str]:
         return self.content.split(PAGE_BREAK) if self.content else []
@@ -102,3 +108,33 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class AnnotationColor(enum.StrEnum):
+    yellow = "yellow"
+    green = "green"
+    blue = "blue"
+    pink = "pink"
+
+
+class Annotation(Base):
+    """Trecho que o Criador destacou numa fonte, com comentário opcional.
+
+    O destaque é reencontrado na página pelo próprio texto (`quote`), sem
+    coordenadas: continua funcionando se o zoom ou o tamanho da tela mudar.
+    """
+
+    __tablename__ = "annotations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"), index=True)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote: Mapped[str] = mapped_column(Text)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    color: Mapped[AnnotationColor] = mapped_column(
+        Enum(AnnotationColor, native_enum=False), default=AnnotationColor.yellow
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
+
+    source: Mapped[Source] = relationship(back_populates="annotations")

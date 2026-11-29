@@ -11,10 +11,16 @@ from typing import Any
 from ego.chat.citations import CitationRegistry, format_locator
 from ego.db.models import Source, SourceKind
 from ego.llm import ToolCall, ToolSpec
-from ego.services.sources import SourceNotFound, SourceService
+from ego.services.sources import (
+    SourceNotFound,
+    SourceService,
+    annotation_locator,
+    annotation_text,
+)
 
 MAX_READ_CHARS = 24_000
 MAX_READ_PAGES = 15
+MAX_ANNOTATIONS = 80
 
 
 @dataclass
@@ -32,6 +38,7 @@ class ToolBox:
             "buscar_memoria": self.buscar_memoria,
             "ler_fonte": self.ler_fonte,
             "listar_fontes": self.listar_fontes,
+            "listar_anotacoes": self.listar_anotacoes,
         }
 
     @property
@@ -67,6 +74,16 @@ class ToolBox:
                         "pagina_final": {"type": "integer"},
                     },
                     "required": ["fonte_id"],
+                },
+            ),
+            ToolSpec(
+                name="listar_anotacoes",
+                description="Lista os trechos que o Criador destacou e comentou. Sem fonte_id, "
+                "traz as anotações de todas as fontes. Use quando ele perguntar o que marcou, "
+                "ou para escrever a partir das anotações dele.",
+                parameters={
+                    "type": "object",
+                    "properties": {"fonte_id": {"type": "string"}},
                 },
             ),
             ToolSpec(
@@ -135,6 +152,35 @@ class ToolBox:
             extra = f", {s.meta.get('page_count')} págs." if s.kind == SourceKind.pdf else ""
             lines.append(f"- id={s.id} | {s.kind.value}{extra} | {s.title}")
         return ToolResult("\n".join(lines), "Listando fontes")
+
+    def listar_anotacoes(self, fonte_id: str | None = None, **_: Any) -> ToolResult:
+        if fonte_id:
+            try:
+                sources = [self.sources.get(fonte_id)]
+            except SourceNotFound:
+                return ToolResult(f"Fonte {fonte_id} não existe.", "Fonte não encontrada")
+            label = f"Lendo suas anotações em “{sources[0].title}”"
+        else:
+            sources = [s for s in self.sources.list() if s.annotations]
+            label = "Lendo suas anotações"
+        blocks = []
+        for src in sources:
+            for a in src.annotations:
+                n = self.registry.add(
+                    source_id=src.id,
+                    source_title=src.title,
+                    source_kind=src.kind,
+                    locator=annotation_locator(a),
+                    text=annotation_text(a.quote, a.comment),
+                )
+                where = f"pág. {a.page}" if a.page else "nota"
+                comment = f"\n  Comentário do Criador: {a.comment}" if a.comment else ""
+                blocks.append(f"[{n}] {src.title} ({where}): “{a.quote}”{comment}")
+                if len(blocks) >= MAX_ANNOTATIONS:
+                    break
+        if not blocks:
+            return ToolResult("Nenhuma anotação encontrada.", label)
+        return ToolResult("\n\n".join(blocks), label)
 
     # --- auxiliares ------------------------------------------------------
 

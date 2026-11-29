@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, unwrap } from '../../api/client'
 import type { SearchHit } from '../../api/client'
-import { formatLocator } from '../../lib/locator'
+import { AnnotationBadge } from '../../lib/AnnotationBadge'
+import { formatLocator, isAnnotation } from '../../lib/locator'
 
 type Props = { onOpen: (hit: SearchHit) => void }
 
@@ -51,6 +52,7 @@ export function SearchPanel({ onOpen }: Props) {
             <div className="mb-1 flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-medium text-violet-300">{hit.source_title}</span>
               <span className="flex shrink-0 items-center gap-1.5 text-zinc-500">
+                {isAnnotation(hit.locator) && <AnnotationBadge />}
                 <MatchBadge matchedBy={hit.matched_by} />
                 {formatLocator(hit.locator)}
               </span>

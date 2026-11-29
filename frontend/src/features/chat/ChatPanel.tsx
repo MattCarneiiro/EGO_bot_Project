@@ -9,7 +9,8 @@ import {
   useDeleteConversation,
 } from './api'
 import type { ChatMessage, Citation, ConversationDetail } from './api'
-import { formatLocator } from '../../lib/locator'
+import { AnnotationBadge } from '../../lib/AnnotationBadge'
+import { formatLocator, isAnnotation } from '../../lib/locator'
 import { MessageBody } from './MessageBody'
 
 const STORAGE_KEY = 'ego.activeConversation'
@@ -222,6 +223,7 @@ function Bubble({
             >
               <span className="font-semibold text-violet-300">[{c.n}]</span>
               <span className="truncate text-zinc-300">{c.source_title}</span>
+              {isAnnotation(c.locator) && <AnnotationBadge />}
               <span className="shrink-0 text-zinc-500">{formatLocator(c.locator)}</span>
             </button>
           ))}

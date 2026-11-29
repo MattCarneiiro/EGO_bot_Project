@@ -1,11 +1,14 @@
-/** Destaque de trechos na camada de texto do PDF.
+/** Destaques na camada de texto do PDF.
  *
- * O texto indexado (extraído no backend) e os pedaços de texto do pdf.js
- * não batem caractere a caractere, então comparamos sem espaços, acentos
- * nem maiúsculas: um pedaço é destacado se aparece dentro do trecho.
+ * O texto guardado (extraído no backend ou selecionado pelo usuário) e os
+ * pedaços de texto do pdf.js não batem caractere a caractere, então
+ * comparamos sem espaços, acentos nem maiúsculas. Um pedaço é destacado se
+ * está dentro do trecho, ou se o trecho (curto) está dentro dele.
  */
 
-const MIN_ITEM_CHARS = 4
+const MIN_CHARS = 4
+
+export type Mark = { text: string; className: string }
 
 export function normalize(s: string): string {
   return s
@@ -19,13 +22,16 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
-export function makeHighlighter(passage: string | undefined) {
-  const target = passage ? normalize(passage) : ''
+/** Monta o renderizador do react-pdf. A primeira marca que casar vence. */
+export function makeHighlighter(marks: Mark[]) {
+  const targets = marks
+    .map((m) => ({ norm: normalize(m.text), className: m.className }))
+    .filter((t) => t.norm.length >= MIN_CHARS)
   return ({ str }: { str: string }): string => {
     const safe = escapeHtml(str)
-    if (!target) return safe
     const item = normalize(str)
-    if (item.length < MIN_ITEM_CHARS || !target.includes(item)) return safe
-    return `<mark class="ego-hit">${safe}</mark>`
+    if (item.length < MIN_CHARS) return safe
+    const hit = targets.find((t) => t.norm.includes(item) || item.includes(t.norm))
+    return hit ? `<mark class="${hit.className}">${safe}</mark>` : safe
   }
 }

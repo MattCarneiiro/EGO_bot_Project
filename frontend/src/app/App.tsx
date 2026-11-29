@@ -37,7 +37,11 @@ export function App() {
 
         <section className="min-h-0 min-w-0">
           {target ? (
-            <SourceView target={target} onDeleted={() => setTarget(null)} />
+            <SourceView
+              target={target}
+              onDeleted={() => setTarget(null)}
+              onOpenSource={(id) => setTarget(makeTarget(id))}
+            />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">
               Selecione ou crie uma fonte.
