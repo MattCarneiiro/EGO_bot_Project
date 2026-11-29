@@ -64,6 +64,23 @@ export function useRenameSource(id: string) {
   })
 }
 
+export type SourceOrigin = Schemas['SourceOrigin']
+
+/** Marca uma nota como sua ou como derivada (gerada pelo EGO): muda a prioridade na busca. */
+export function useSetOrigin(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (origin: SourceOrigin) =>
+      unwrap(
+        api.PATCH('/api/sources/{source_id}', {
+          params: { path: { source_id: id } },
+          body: { origin },
+        }),
+      ),
+    onSuccess: (src) => afterChange(qc, src),
+  })
+}
+
 export function useUploadPdf() {
   const qc = useQueryClient()
   return useMutation({

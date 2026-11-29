@@ -123,6 +123,26 @@ A memória é o [Solipsys](https://github.com/MattCarneiiro/project-solipsys), c
 Num teste com 10 perguntas em português sobre um acervo PT/EN de artigos de treino, o artigo certo
 ficou entre os 3 primeiros em 10/10 (antes, só palavra-chave: 6/10).
 
+### Prioridade das fontes
+
+Toda nota guarda a origem em `meta.origin`:
+
+| Origem | O que é | Na busca e no chat |
+|---|---|---|
+| `user` | PDFs e notas que você escreve | fontes originais |
+| `ego` | notas criadas pela IA (`criar_nota`) | sempre depois das originais |
+| `annotations` | notas do "Virar nota" | sempre depois das originais |
+
+- A busca ordena primeiro por origem e só depois por relevância: uma nota derivada nunca
+  passa na frente de uma anotação sua, de um PDF ou de uma nota sua, mas aparece quando é a
+  única que fala do assunto.
+- No chat, cada trecho chega rotulado ("nota gerada pelo EGO, resumo secundário") e, num grupo
+  de citações como `[1, 2, 5]`, a nota derivada é removida automaticamente se já houver uma
+  fonte original no grupo.
+- Na interface, notas do EGO aparecem como **EGO** na lista e com o selo "gerada pelo EGO" na
+  busca e nas citações. No editor, o botão de origem troca entre "Minha nota" e "Gerada pelo
+  EGO" (por exemplo, para adotar uma nota do EGO que você reescreveu).
+
 ### Anotações
 
 Selecione um trecho no leitor de PDF: aparece uma barrinha com 4 cores e "Comentar". O destaque

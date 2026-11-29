@@ -47,6 +47,22 @@ class SourceKind(enum.StrEnum):
     note = "note"
 
 
+class SourceOrigin(enum.StrEnum):
+    """Quem produziu o conteúdo. Fica em `Source.meta["origin"]`.
+
+    Notas derivadas (geradas pelo EGO ou montadas a partir das anotações) aparecem
+    na busca, mas sempre depois das anotações, dos PDFs e das notas do Criador.
+    """
+
+    user = "user"  # escrito pelo Criador (e todo PDF)
+    ego = "ego"  # criado pela IA (criar_nota)
+    annotations = "annotations"  # "Virar nota": cópia das anotações de uma fonte
+
+    @property
+    def derived(self) -> bool:
+        return self != SourceOrigin.user
+
+
 class Source(Base):
     __tablename__ = "sources"
 
@@ -73,6 +89,17 @@ class Source(Base):
     @property
     def pages(self) -> list[str]:
         return self.content.split(PAGE_BREAK) if self.content else []
+
+    @property
+    def origin(self) -> SourceOrigin:
+        return origin_of(self.meta)
+
+
+def origin_of(meta: dict[str, Any] | None) -> SourceOrigin:
+    try:
+        return SourceOrigin((meta or {}).get("origin", "user"))
+    except ValueError:
+        return SourceOrigin.user
 
 
 class Conversation(Base):

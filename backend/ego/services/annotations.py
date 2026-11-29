@@ -7,7 +7,7 @@ na busca e no chat como "anotação do Criador".
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ego.db.models import Annotation, AnnotationColor, Source, SourceKind
+from ego.db.models import Annotation, AnnotationColor, Source, SourceKind, SourceOrigin
 from ego.services.sources import SourceService
 
 MAX_QUOTE_CHARS = 5000
@@ -107,5 +107,8 @@ class AnnotationService:
                 lines.append(a.comment)
                 lines.append("")
         return self.sources.create_note(
-            f"Anotações — {src.title}", "\n".join(lines).rstrip() + "\n", tags=list(src.tags)
+            f"Anotações — {src.title}",
+            "\n".join(lines).rstrip() + "\n",
+            tags=list(src.tags),
+            origin=SourceOrigin.annotations,
         )

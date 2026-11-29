@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ego.chat.citations import CitationRegistry, describe_passage
-from ego.db.models import Source, SourceKind
+from ego.db.models import Source, SourceKind, SourceOrigin
 from ego.llm import ToolCall, ToolSpec
 from ego.services.proposals import ProposalService
 from ego.services.sources import (
@@ -162,17 +162,7 @@ class ToolBox:
         found = self.sources.search(consulta, k=limite, max_per_source=max(1, int(max_por_fonte)))
         if not found:
             return ToolResult("Nenhum trecho encontrado.", f"Buscando “{consulta}”")
-        lines = []
-        for hit, title, kind in found:
-            n = self.registry.add(
-                source_id=hit.source_id,
-                source_title=title,
-                source_kind=kind,
-                locator=hit.locator,
-                text=hit.text,
-            )
-            lines.append(f"[{n}] {title} ({describe_passage(kind, hit.locator)}): {hit.text}")
-        return ToolResult("\n\n".join(lines), f"Buscando “{consulta}”")
+        return ToolResult("\n\n".join(self.registry.add_found(found)), f"Buscando “{consulta}”")
 
     def ler_fonte(
         self,
@@ -192,7 +182,8 @@ class ToolBox:
         n = self._cite(src, {}, src.content)
         text = src.content[:MAX_READ_CHARS] or "(nota vazia)"
         cut = "\n[...texto cortado]" if len(src.content) > MAX_READ_CHARS else ""
-        return ToolResult(f"[{n}] {src.title} (nota):\n{text}{cut}", f"Lendo “{src.title}”")
+        label = describe_passage(src.kind, {}, src.origin)
+        return ToolResult(f"[{n}] {src.title} ({label}):\n{text}{cut}", f"Lendo “{src.title}”")
 
     def listar_fontes(self, **_: Any) -> ToolResult:
         items = self.sources.list()
@@ -201,7 +192,13 @@ class ToolBox:
         lines = []
         for s in items:
             extra = f", {s.meta.get('page_count')} págs." if s.kind == SourceKind.pdf else ""
-            lines.append(f"- id={s.id} | {s.kind.value}{extra} | {s.title}")
+            origin = {
+                SourceOrigin.ego: ", gerada pelo EGO",
+                SourceOrigin.annotations: ", cópia de anotações",
+            }
+            lines.append(
+                f"- id={s.id} | {s.kind.value}{extra}{origin.get(s.origin, '')} | {s.title}"
+            )
         return ToolResult("\n".join(lines), "Listando fontes")
 
     def listar_anotacoes(self, fonte_id: str | None = None, **_: Any) -> ToolResult:
@@ -264,7 +261,7 @@ class ToolBox:
 
     def criar_nota(self, titulo: str, conteudo: str, **_: Any) -> ToolResult:
         titulo = " ".join(titulo.split())[:300] or "Rascunho do EGO"
-        note = self.sources.create_note(titulo, conteudo)
+        note = self.sources.create_note(titulo, conteudo, origin=SourceOrigin.ego)
         return ToolResult(
             f"Nota criada: id={note.id}, título “{note.title}”.",
             f"Criando a nota “{note.title}”",
@@ -302,6 +299,7 @@ class ToolBox:
             source_id=src.id,
             source_title=src.title,
             source_kind=src.kind,
+            source_origin=src.origin,
             locator=locator,
             text=text,
         )

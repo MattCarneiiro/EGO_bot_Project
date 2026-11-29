@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { originOf } from '../../lib/origin'
 import { useCreateNote, useSources, useUploadPdf } from './api'
 
 type Props = {
@@ -100,9 +101,16 @@ export function SourceList({ activeId, onSelect }: Props) {
                 }`}
               >
                 <span
-                  className={`w-7 shrink-0 text-[10px] font-semibold ${s.kind === 'pdf' ? 'text-red-400' : 'text-sky-400'}`}
+                  title={originOf(s.meta) === 'user' ? undefined : 'Nota derivada: aparece depois das fontes originais'}
+                  className={`w-7 shrink-0 text-[10px] font-semibold ${
+                    s.kind === 'pdf'
+                      ? 'text-red-400'
+                      : originOf(s.meta) === 'user'
+                        ? 'text-sky-400'
+                        : 'text-zinc-500'
+                  }`}
                 >
-                  {s.kind === 'pdf' ? 'PDF' : 'NOTA'}
+                  {s.kind === 'pdf' ? 'PDF' : originOf(s.meta) === 'ego' ? 'EGO' : 'NOTA'}
                 </span>
                 <span className="truncate">{s.title}</span>
               </button>

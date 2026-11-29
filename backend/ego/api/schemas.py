@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ego.chat.citations import Citation
-from ego.db.models import AnnotationColor, ProposalStatus, SourceKind
+from ego.db.models import AnnotationColor, ProposalStatus, SourceKind, SourceOrigin
 
 
 class HealthOut(BaseModel):
@@ -44,14 +44,17 @@ class NoteUpdate(BaseModel):
     tags: list[str] | None = None
 
 
-class SourceRename(BaseModel):
-    title: str = Field(min_length=1, max_length=300)
+class SourceUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    # Só para notas: "user" (minha) ou "ego"/"annotations" (derivada, prioridade menor).
+    origin: SourceOrigin | None = None
 
 
 class SearchHitOut(BaseModel):
     source_id: str
     source_title: str
     source_kind: SourceKind
+    source_origin: SourceOrigin
     text: str
     locator: dict[str, Any]
     score: float

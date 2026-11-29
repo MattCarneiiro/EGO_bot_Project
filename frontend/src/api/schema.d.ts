@@ -53,8 +53,11 @@ export interface paths {
         delete: operations["delete_source_api_sources__source_id__delete"];
         options?: never;
         head?: never;
-        /** Rename Source */
-        patch: operations["rename_source_api_sources__source_id__patch"];
+        /**
+         * Update Source
+         * @description Renomeia a fonte e/ou muda a origem de uma nota (minha ou gerada).
+         */
+        patch: operations["update_source_api_sources__source_id__patch"];
         trace?: never;
     };
     "/api/sources/{source_id}/file": {
@@ -423,6 +426,8 @@ export interface components {
             /** Source Title */
             source_title: string;
             source_kind: components["schemas"]["SourceKind"];
+            /** @default user */
+            source_origin: components["schemas"]["SourceOrigin"];
             /** Locator */
             locator: {
                 [key: string]: unknown;
@@ -578,6 +583,7 @@ export interface components {
             /** Source Title */
             source_title: string;
             source_kind: components["schemas"]["SourceKind"];
+            source_origin: components["schemas"]["SourceOrigin"];
             /** Text */
             text: string;
             /** Locator */
@@ -622,11 +628,15 @@ export interface components {
          * @enum {string}
          */
         SourceKind: "pdf" | "note";
-        /** SourceRename */
-        SourceRename: {
-            /** Title */
-            title: string;
-        };
+        /**
+         * SourceOrigin
+         * @description Quem produziu o conteúdo. Fica em `Source.meta["origin"]`.
+         *
+         *     Notas derivadas (geradas pelo EGO ou montadas a partir das anotações) aparecem
+         *     na busca, mas sempre depois das anotações, dos PDFs e das notas do Criador.
+         * @enum {string}
+         */
+        SourceOrigin: "user" | "ego" | "annotations";
         /** SourceSummary */
         SourceSummary: {
             /** Id */
@@ -652,6 +662,12 @@ export interface components {
             updated_at: string;
             /** Indexed At */
             indexed_at: string | null;
+        };
+        /** SourceUpdate */
+        SourceUpdate: {
+            /** Title */
+            title?: string | null;
+            origin?: components["schemas"]["SourceOrigin"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -786,7 +802,7 @@ export interface operations {
             };
         };
     };
-    rename_source_api_sources__source_id__patch: {
+    update_source_api_sources__source_id__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -797,7 +813,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SourceRename"];
+                "application/json": components["schemas"]["SourceUpdate"];
             };
         };
         responses: {

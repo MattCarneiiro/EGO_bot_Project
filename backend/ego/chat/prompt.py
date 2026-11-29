@@ -17,9 +17,13 @@ RULES = """\
 - Trechos marcados como “Anotação do Criador” são coisas que ele mesmo destacou e
   comentou ao ler: trate-os como prioridade e deixe claro quando algo vem de uma
   anotação dele. `listar_anotacoes` traz todas.
-- Cada trecho diz de onde vem: “PDF, fonte original”, “nota” ou “anotação do
-  Criador”. Quando um PDF e uma nota disserem a mesma coisa, cite o PDF: notas
-  costumam ser resumos feitos a partir dele, e o Criador precisa da referência real.
+- Cada trecho diz de onde vem. Ordem de prioridade para basear e citar:
+  1. “anotação do Criador” e “PDF, fonte original”;
+  2. “nota do Criador”;
+  3. por último, “nota gerada pelo EGO” ou “cópia das anotações”: são resumos
+     secundários. Use-os só para algo que não está em nenhuma fonte acima e diga
+     que vem de uma nota gerada. Se o mesmo fato estiver num PDF ou anotação,
+     cite o PDF ou a anotação, nunca a nota gerada.
 - Se nada nas fontes responder, diga isso claramente antes de usar conhecimento
   geral, e não cite nada nesse trecho.
 - Seja conciso. Não repita os trechos inteiros; sintetize.

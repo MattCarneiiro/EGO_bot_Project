@@ -8,11 +8,12 @@ import hashlib
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ego.db.models import PAGE_BREAK, Annotation, Source, SourceKind
+from ego.db.models import PAGE_BREAK, Annotation, Source, SourceKind, SourceOrigin, origin_of
 from ego.ingest.pdf import extract_pdf
 from ego.memory import ChunkIn, MemoryStore, SearchHit
 from ego.memory.chunking import CHUNKER_VERSION, chunk_markdown, chunk_pages
@@ -33,6 +34,15 @@ def annotations_memory_id(source_id: str) -> str:
 def owner_of(memory_id: str) -> str:
     """Id da fonte dona de um id de memória (a própria fonte ou suas anotações)."""
     return memory_id.removesuffix(ANNOTATIONS_SUFFIX)
+
+
+class Found(NamedTuple):
+    """Um resultado de busca com o que a interface e a IA precisam saber da fonte."""
+
+    hit: SearchHit
+    title: str
+    kind: SourceKind
+    origin: SourceOrigin
 
 
 class SourceNotFound(LookupError):
@@ -68,16 +78,18 @@ class SourceService:
             raise SourceNotFound(f"arquivo de {source_id} sumiu do disco")
         return path
 
-    def search(
-        self, query: str, k: int = 5, max_per_source: int | None = None
-    ) -> list[tuple[SearchHit, str, SourceKind]]:
-        """Busca na memória e anexa título/tipo da fonte (sem carregar o conteúdo).
+    def search(self, query: str, k: int = 5, max_per_source: int | None = None) -> list[Found]:
+        """Busca na memória e anexa título, tipo e origem da fonte (sem carregar o conteúdo).
+
+        Ordem: anotações do Criador, PDFs e notas dele vêm antes de qualquer nota
+        derivada (gerada pelo EGO ou montada a partir de anotações), que só aparece
+        depois. Dentro de cada grupo, vale a relevância; anotações levam um bônus.
 
         Trechos de anotações voltam com o id da fonte dona e `annotation_id`
         no locator. `max_per_source` vale para a fonte dona: PDF e anotações
         dele somam juntos."""
-        # Pede a mais: o limite por fonte é reaplicado depois de juntar dona e anotações.
-        raw = self.memory.search(query, k=k * 2, max_per_source=max_per_source)
+        # Pede a mais: o limite por fonte e a prioridade são aplicados depois.
+        raw = self.memory.search(query, k=k * 3, max_per_source=max_per_source)
         merged = [
             h.model_copy(
                 update={
@@ -89,28 +101,42 @@ class SourceService:
             else h
             for h in raw
         ]
-        merged.sort(key=lambda h: h.score, reverse=True)
-        hits: list[SearchHit] = []
+        ids = {h.source_id for h in merged}
+        rows = self.db.execute(
+            select(Source.id, Source.title, Source.kind, Source.meta).where(Source.id.in_(ids))
+        ).all()
+        info = {r.id: (r.title, r.kind, origin_of(r.meta)) for r in rows}
+        # Fontes apagadas do banco mas ainda no índice são ignoradas.
+        merged = [h for h in merged if h.source_id in info]
+        merged.sort(key=lambda h: (info[h.source_id][2].derived, -h.score))
+
+        found: list[Found] = []
         per_source: dict[str, int] = {}
         for h in merged:
             if max_per_source and per_source.get(h.source_id, 0) >= max_per_source:
                 continue
             per_source[h.source_id] = per_source.get(h.source_id, 0) + 1
-            hits.append(h)
-            if len(hits) == k:
+            found.append(Found(h, *info[h.source_id]))
+            if len(found) == k:
                 break
-        ids = {h.source_id for h in hits}
-        rows = self.db.execute(
-            select(Source.id, Source.title, Source.kind).where(Source.id.in_(ids))
-        ).all()
-        info = {r.id: (r.title, r.kind) for r in rows}
-        # Fontes apagadas do banco mas ainda no índice são ignoradas.
-        return [(h, *info[h.source_id]) for h in hits if h.source_id in info]
+        return found
 
     # --- notas -----------------------------------------------------------
 
-    def create_note(self, title: str, content: str = "", tags: list[str] | None = None) -> Source:
-        src = Source(kind=SourceKind.note, title=title, content=content, tags=tags or [])
+    def create_note(
+        self,
+        title: str,
+        content: str = "",
+        tags: list[str] | None = None,
+        origin: SourceOrigin = SourceOrigin.user,
+    ) -> Source:
+        src = Source(
+            kind=SourceKind.note,
+            title=title,
+            content=content,
+            tags=tags or [],
+            meta={"origin": origin.value},
+        )
         self.db.add(src)
         self.db.flush()
         self._reindex(src)
@@ -184,6 +210,15 @@ class SourceService:
             # O título entra na busca como contexto, inclusive das anotações.
             self._reindex(src)
             self.reindex_annotations(src)
+        self.db.commit()
+        return src
+
+    def set_origin(self, source_id: str, origin: SourceOrigin) -> Source:
+        """Marca uma nota como do Criador ou derivada. Só muda a prioridade na busca."""
+        src = self.get(source_id)
+        if src.kind != SourceKind.note:
+            raise ValueError("Só notas têm origem ajustável; PDFs são sempre fontes originais.")
+        src.meta = {**src.meta, "origin": origin.value}  # novo dict: o SQLAlchemy detecta
         self.db.commit()
         return src
 

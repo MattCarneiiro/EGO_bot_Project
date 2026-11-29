@@ -124,8 +124,9 @@
         "tags": [
           "sources"
         ],
-        "summary": "Rename Source",
-        "operationId": "rename_source_api_sources__source_id__patch",
+        "summary": "Update Source",
+        "description": "Renomeia a fonte e/ou muda a origem de uma nota (minha ou gerada).",
+        "operationId": "update_source_api_sources__source_id__patch",
         "parameters": [
           {
             "name": "source_id",
@@ -142,7 +143,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SourceRename"
+                "$ref": "#/components/schemas/SourceUpdate"
               }
             }
           }
@@ -1311,6 +1312,10 @@
           "source_kind": {
             "$ref": "#/components/schemas/SourceKind"
           },
+          "source_origin": {
+            "$ref": "#/components/schemas/SourceOrigin",
+            "default": "user"
+          },
           "locator": {
             "additionalProperties": true,
             "type": "object",
@@ -1718,6 +1723,9 @@
           "source_kind": {
             "$ref": "#/components/schemas/SourceKind"
           },
+          "source_origin": {
+            "$ref": "#/components/schemas/SourceOrigin"
+          },
           "text": {
             "type": "string",
             "title": "Text"
@@ -1748,6 +1756,7 @@
           "source_id",
           "source_title",
           "source_kind",
+          "source_origin",
           "text",
           "locator",
           "score",
@@ -1829,20 +1838,15 @@
         ],
         "title": "SourceKind"
       },
-      "SourceRename": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Title"
-          }
-        },
-        "type": "object",
-        "required": [
-          "title"
+      "SourceOrigin": {
+        "type": "string",
+        "enum": [
+          "user",
+          "ego",
+          "annotations"
         ],
-        "title": "SourceRename"
+        "title": "SourceOrigin",
+        "description": "Quem produziu o conteúdo. Fica em `Source.meta[\"origin\"]`.\n\nNotas derivadas (geradas pelo EGO ou montadas a partir das anotações) aparecem\nna busca, mas sempre depois das anotações, dos PDFs e das notas do Criador."
       },
       "SourceSummary": {
         "properties": {
@@ -1904,6 +1908,35 @@
           "indexed_at"
         ],
         "title": "SourceSummary"
+      },
+      "SourceUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "SourceUpdate"
       },
       "ValidationError": {
         "properties": {

@@ -11,8 +11,8 @@ from ego.api.schemas import (
     NoteUpdate,
     SearchHitOut,
     SourceDetail,
-    SourceRename,
     SourceSummary,
+    SourceUpdate,
 )
 from ego.db.models import SourceKind
 from ego.ingest.pdf import InvalidPdf
@@ -53,11 +53,19 @@ def get_source(source_id: str, svc: SourceServiceDep):
 
 
 @router.patch("/sources/{source_id}", response_model=SourceDetail, tags=["sources"])
-def rename_source(source_id: str, body: SourceRename, svc: SourceServiceDep):
+def update_source(source_id: str, body: SourceUpdate, svc: SourceServiceDep):
+    """Renomeia a fonte e/ou muda a origem de uma nota (minha ou gerada)."""
     try:
-        return svc.rename(source_id, body.title)
+        src = svc.get(source_id)
+        if body.title is not None:
+            src = svc.rename(source_id, body.title)
+        if body.origin is not None:
+            src = svc.set_origin(source_id, body.origin)
+        return src
     except SourceNotFound:
         raise _not_found() from None
+    except ValueError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from None
 
 
 @router.get(
@@ -122,13 +130,14 @@ def search(
 ):
     return [
         SearchHitOut(
-            source_id=h.source_id,
-            source_title=title,
-            source_kind=kind,
-            text=h.text,
-            locator=h.locator,
-            score=h.score,
-            matched_by=h.matched_by,
+            source_id=f.hit.source_id,
+            source_title=f.title,
+            source_kind=f.kind,
+            source_origin=f.origin,
+            text=f.hit.text,
+            locator=f.hit.locator,
+            score=f.hit.score,
+            matched_by=f.hit.matched_by,
         )
-        for h, title, kind in svc.search(q, k, max_per_source=per_source)
+        for f in svc.search(q, k, max_per_source=per_source)
     ]

@@ -4,6 +4,7 @@ import { api, unwrap } from '../../api/client'
 import type { SearchHit } from '../../api/client'
 import { AnnotationBadge } from '../../lib/AnnotationBadge'
 import { formatLocator, isAnnotation } from '../../lib/locator'
+import { OriginBadge } from '../../lib/OriginBadge'
 
 type Props = { onOpen: (hit: SearchHit) => void }
 
@@ -49,10 +50,13 @@ export function SearchPanel({ onOpen }: Props) {
             onClick={() => onOpen(hit)}
             className="block w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-3 text-left hover:border-violet-500/60"
           >
-            <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-medium text-violet-300">{hit.source_title}</span>
-              <span className="flex shrink-0 items-center gap-1.5 text-zinc-500">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+              <span className="min-w-0 max-w-full truncate font-medium text-violet-300">
+                {hit.source_title}
+              </span>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5 text-zinc-500">
                 {isAnnotation(hit.locator) && <AnnotationBadge />}
+                <OriginBadge origin={hit.source_origin} />
                 <MatchBadge matchedBy={hit.matched_by} />
                 {formatLocator(hit.locator)}
               </span>

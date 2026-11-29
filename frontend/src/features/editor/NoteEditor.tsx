@@ -4,7 +4,8 @@ import remarkGfm from 'remark-gfm'
 import type { SourceDetail } from '../../api/client'
 import { useAcceptProposal, useProposals, useRejectProposal } from '../proposals/api'
 import { ProposalCard } from '../proposals/ProposalCard'
-import { useDeleteSource, useUpdateNote } from '../sources/api'
+import { originOf } from '../../lib/origin'
+import { useDeleteSource, useSetOrigin, useUpdateNote } from '../sources/api'
 import { buildPrompt, MAX_SELECTION, NOTE_ACTIONS, SELECTION_ACTIONS } from './assist'
 
 const AUTOSAVE_MS = 800
@@ -73,6 +74,7 @@ export function NoteEditor({ note, onDeleted, onAsk }: Props) {
         <span className={`text-xs ${update.isError ? 'text-red-400' : 'text-zinc-500'}`}>
           {status}
         </span>
+        <OriginToggle noteId={note.id} meta={note.meta} />
         <button
           onClick={() => setPreview((p) => !p)}
           className={`rounded px-2 py-0.5 text-xs ${preview ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-200'}`}
@@ -156,6 +158,35 @@ function AssistButton({ label, hint, onClick }: { label: string; hint: string; o
       className="rounded-full border border-zinc-700 px-2.5 py-0.5 text-zinc-300 hover:border-violet-500 hover:text-white"
     >
       {label}
+    </button>
+  )
+}
+
+/** Mostra se a nota é sua ou derivada e deixa trocar (só muda a prioridade na busca). */
+function OriginToggle({ noteId, meta }: { noteId: string; meta: unknown }) {
+  const setOrigin = useSetOrigin(noteId)
+  const origin = originOf(meta)
+  const derived = origin !== 'user'
+  return (
+    <button
+      onClick={() => setOrigin.mutate(derived ? 'user' : 'ego')}
+      disabled={setOrigin.isPending}
+      title={
+        derived
+          ? 'Nota derivada: aparece na busca e no chat depois das suas anotações, PDFs e notas. Clique para tornar sua.'
+          : 'Nota sua: compete de igual com os PDFs. Clique para marcar como gerada pelo EGO.'
+      }
+      className={`rounded border px-2 py-0.5 text-xs ${
+        derived
+          ? 'border-zinc-600 text-zinc-300 hover:border-violet-500'
+          : 'border-transparent text-zinc-500 hover:text-zinc-200'
+      }`}
+    >
+      {origin === 'ego'
+        ? 'Gerada pelo EGO · tornar minha'
+        : origin === 'annotations'
+          ? 'Cópia das anotações · tornar minha'
+          : 'Minha nota'}
     </button>
   )
 }

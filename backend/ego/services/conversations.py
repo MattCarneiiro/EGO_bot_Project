@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ego.chat.agent import run_agent
-from ego.chat.citations import CitationRegistry, describe_passage
+from ego.chat.citations import CitationRegistry
 from ego.chat.prompt import build_system, load_persona
 from ego.chat.tools import ToolBox
 from ego.core.config import Settings
@@ -118,6 +118,8 @@ class ConversationService:
             yield {"type": "error", "detail": str(e)}
             return
 
+        # Notas derivadas nunca dividem citação com fontes originais.
+        answer = registry.prefer_originals(answer)
         cited = registry.used_in(answer)
         assistant = self._append(
             conv, "assistant", answer, citations=[c.model_dump(mode="json") for c in cited]
@@ -154,15 +156,7 @@ class ConversationService:
         if not found:
             return "(Nenhum trecho das fontes parece relevante.)\n\nMensagem do Criador:"
         lines = ["Trechos das fontes do Criador encontrados para esta mensagem:"]
-        for hit, title, kind in found:
-            n = registry.add(
-                source_id=hit.source_id,
-                source_title=title,
-                source_kind=kind,
-                locator=hit.locator,
-                text=hit.text,
-            )
-            lines.append(f"[{n}] {title} ({describe_passage(kind, hit.locator)}): {hit.text}")
+        lines += registry.add_found(found)
         lines.append("\nMensagem do Criador:")
         return "\n".join(lines)
 

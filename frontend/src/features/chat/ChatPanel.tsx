@@ -11,6 +11,7 @@ import {
 import type { ChatMessage, Citation, ConversationDetail } from './api'
 import { AnnotationBadge } from '../../lib/AnnotationBadge'
 import { formatLocator, isAnnotation } from '../../lib/locator'
+import { OriginBadge } from '../../lib/OriginBadge'
 import { MessageBody } from './MessageBody'
 
 const STORAGE_KEY = 'ego.activeConversation'
@@ -285,6 +286,7 @@ function Bubble({
               <span className="font-semibold text-violet-300">[{c.n}]</span>
               <span className="truncate text-zinc-300">{c.source_title}</span>
               {isAnnotation(c.locator) && <AnnotationBadge />}
+              <OriginBadge origin={c.source_origin} />
               <span className="shrink-0 text-zinc-500">{formatLocator(c.locator)}</span>
             </button>
           ))}
