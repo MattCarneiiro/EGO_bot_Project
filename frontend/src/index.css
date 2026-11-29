@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Destaque de resultado de busca dentro do PDF (camada de texto é transparente). */
+.react-pdf__Page__textContent mark.ego-hit {
+  background: rgb(139 92 246 / 0.35);
+  color: transparent;
+  border-radius: 2px;
+}
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+/* Markdown das respostas do EGO (sem plugin de tipografia). */
+.ego-markdown > * + * { margin-top: 0.6em; }
+.ego-markdown ul { list-style: disc; padding-left: 1.25em; }
+.ego-markdown ol { list-style: decimal; padding-left: 1.25em; }
+.ego-markdown h1, .ego-markdown h2, .ego-markdown h3 { font-weight: 600; color: white; }
+.ego-markdown code { background: rgb(39 39 42); padding: 0 0.25em; border-radius: 3px; font-size: 0.9em; }
+.ego-markdown pre { background: rgb(24 24 27); padding: 0.6em; border-radius: 6px; overflow-x: auto; }
+.ego-markdown pre code { background: none; padding: 0; }
+.ego-markdown blockquote { border-left: 2px solid rgb(82 82 91); padding-left: 0.75em; color: rgb(161 161 170); }
+.ego-markdown strong { color: white; }
+
+/* Anotações: cores dos destaques na página, nas bolinhas e nos cartões. */
+.react-pdf__Page__textContent mark.ego-ann {
+  color: transparent;
+  border-radius: 2px;
+}
+.react-pdf__Page__textContent mark.ego-ann-yellow { background: rgb(250 204 21 / 0.4); }
+.react-pdf__Page__textContent mark.ego-ann-green { background: rgb(74 222 128 / 0.35); }
+.react-pdf__Page__textContent mark.ego-ann-blue { background: rgb(96 165 250 / 0.38); }
+.react-pdf__Page__textContent mark.ego-ann-pink { background: rgb(244 114 182 / 0.38); }
+.ego-swatch-yellow { background: rgb(250 204 21); }
+.ego-swatch-green { background: rgb(74 222 128); }
+.ego-swatch-blue { background: rgb(96 165 250); }
+.ego-swatch-pink { background: rgb(244 114 182); }
+.ego-ann-card { border-left-width: 3px; }
+.ego-ann-card-yellow { border-left-color: rgb(250 204 21); }
+.ego-ann-card-green { border-left-color: rgb(74 222 128); }
+.ego-ann-card-blue { border-left-color: rgb(96 165 250); }
+.ego-ann-card-pink { border-left-color: rgb(244 114 182); }
