@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from ego.core.container import Container
+from ego.services.conversations import ConversationService
 from ego.services.sources import SourceService
 
 
@@ -28,3 +29,15 @@ def get_source_service(container: ContainerDep, db: DbDep) -> SourceService:
 
 
 SourceServiceDep = Annotated[SourceService, Depends(get_source_service)]
+
+
+def make_conversation_service(container: Container, db: Session) -> ConversationService:
+    sources = SourceService(db, container.memory, container.settings.files_dir)
+    return ConversationService(db, sources, container.llm, container.settings)
+
+
+def get_conversation_service(container: ContainerDep, db: DbDep) -> ConversationService:
+    return make_conversation_service(container, db)
+
+
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]

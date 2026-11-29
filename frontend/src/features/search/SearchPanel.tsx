@@ -2,16 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, unwrap } from '../../api/client'
 import type { SearchHit } from '../../api/client'
-
-function formatLocator(hit: SearchHit): string {
-  const loc = hit.locator as { page?: number; section?: string; paragraph?: number }
-  if (loc.page) return `pág. ${loc.page}`
-  return [loc.section, loc.paragraph && `§${loc.paragraph}`].filter(Boolean).join(' · ')
-}
+import { formatLocator } from '../../lib/locator'
 
 type Props = { onOpen: (hit: SearchHit) => void }
 
-/** Busca na memória. Na fase 3 este painel vira o chat com citações. */
+/** Busca direta na memória, sem passar pela IA. */
 export function SearchPanel({ onOpen }: Props) {
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
@@ -53,7 +48,7 @@ export function SearchPanel({ onOpen }: Props) {
           >
             <div className="mb-1 flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-medium text-violet-300">{hit.source_title}</span>
-              <span className="shrink-0 text-zinc-500">{formatLocator(hit)}</span>
+              <span className="shrink-0 text-zinc-500">{formatLocator(hit.locator)}</span>
             </div>
             <p className="line-clamp-3 text-sm text-zinc-300">{hit.text}</p>
           </button>

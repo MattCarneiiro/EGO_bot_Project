@@ -1,8 +1,9 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ego.chat.citations import Citation
 from ego.db.models import SourceKind
 
 
@@ -54,3 +55,40 @@ class SearchHitOut(BaseModel):
     text: str
     locator: dict[str, Any]
     score: float
+
+
+class ConversationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConversationCreate(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+
+
+class ConversationRename(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+
+
+class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    role: Literal["user", "assistant"]
+    content: str
+    citations: list[Citation]
+    created_at: datetime
+
+
+class ConversationDetail(ConversationOut):
+    messages: list[MessageOut]
+
+
+class MessageCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=20_000)
+    # Fonte aberta na tela, para o EGO entender "isso", "este PDF".
+    active_source_id: str | None = None

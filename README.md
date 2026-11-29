@@ -31,8 +31,9 @@ backend/                    FastAPI + SQLAlchemy (Python 3.12+, uv)
     db/                     modelos (Source) e sessão SQLite
     ingest/                 extratores por tipo de arquivo (pdf.py)
     llm/                    contrato LLMProvider + fake, gemini, anthropic, ollama
+    chat/                   agente (loop de ferramentas), ferramentas, citações, prompt
     memory/                 contrato MemoryStore + inmemory; recortadores (chunking)
-    services/               regras de negócio (SourceService)
+    services/               regras de negócio (SourceService, ConversationService)
     api/                    rotas HTTP, schemas e dependências
   scripts/export_openapi.py gera o contrato usado pelo frontend
   tests/
@@ -43,7 +44,7 @@ frontend/                   React + TypeScript + Vite + Tailwind + TanStack Quer
     app/App.tsx             layout: fontes | editor | memória
     features/               uma pasta por funcionalidade:
                               sources (lista, upload), workspace (abre a fonte certa),
-                              editor (notas), reader (PDF), search, system
+                              editor (notas), reader (PDF), chat, search, system
 ```
 
 ### Contratos que isolam as peças
@@ -90,6 +91,17 @@ EGO_GEMINI_API_KEY=...
 Instale o SDK correspondente com `uv sync --extra gemini` ou `uv sync --extra anthropic`.
 O Ollama não precisa de SDK.
 
+### Como o chat funciona
+
+1. A mensagem é salva e o EGO busca os trechos mais relevantes em todas as fontes.
+2. Os trechos vão numerados para o modelo, junto com o histórico recente e a fonte aberta.
+3. Se precisar, o modelo chama ferramentas (buscar de novo, ler páginas inteiras, listar
+   fontes). Cada trecho entregue ganha um número.
+4. A resposta cita `[n]`; só as citações usadas são salvas e viram botões no chat.
+
+O frontend acompanha tudo por SSE (`user_message`, `status`, `assistant_message`, `error`).
+Para mudar a personalidade, aponte `EGO_PERSONA_FILE` para um arquivo markdown.
+
 ### Depois de mudar a API
 
 ```powershell
@@ -112,9 +124,13 @@ cd frontend; npm run build; npm run lint
       zoom e navegação, resultado de busca abre na página certa com o trecho destacado,
       aviso de páginas escaneadas (sem texto).
 - [ ] OCR para páginas escaneadas.
-- [ ] **Fase 3, Chat:** RAG com citações clicáveis, streaming, conversas salvas, ferramentas
-      (`buscar_memoria`, `ler_fonte`, `propor_edicao`, `criar_nota`).
-- [ ] **Fase 4, Escrita assistida:** propostas de edição com aceitar/rejeitar.
+- [x] **Fase 3, Chat:** conversas salvas, RAG com citações [n] clicáveis (abrem a fonte na
+      página com o trecho destacado), ferramentas `buscar_memoria`, `ler_fonte` e
+      `listar_fontes`, status em tempo real via SSE, o EGO sabe qual fonte está aberta,
+      personalidade configurável.
+- [ ] Streaming token a token (hoje o texto chega inteiro quando o modelo termina).
+- [ ] **Fase 4, Escrita assistida:** ferramentas `propor_edicao` e `criar_nota`, propostas de
+      edição com aceitar/rejeitar.
 - [ ] **Fase 5, Âncoras e painel de evidências.**
 - [ ] **Adaptador Solipsys:** depende de a lib suportar substituir/apagar trechos por fonte,
       filtrar busca por fonte e receber trechos já recortados com metadados livres.

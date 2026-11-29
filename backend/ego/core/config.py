@@ -28,6 +28,12 @@ class Settings(BaseSettings):
 
     memory_backend: MemoryBackendName = "inmemory"
 
+    # Chat
+    persona_file: Path | None = None  # markdown com a personalidade; vazio = padrão
+    chat_history_messages: int = 12  # quantas mensagens anteriores vão para o modelo
+    chat_max_tool_steps: int = 5  # limite de rodadas de ferramentas por resposta
+    chat_initial_hits: int = 6  # trechos buscados antes de chamar o modelo
+
     cors_origins: list[str] = ["http://localhost:5173"]
 
     @property

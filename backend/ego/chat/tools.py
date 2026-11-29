@@ -1,0 +1,165 @@
+"""Ferramentas que o modelo pode chamar durante uma resposta.
+
+Cada ferramenta devolve texto para o modelo e registra os trechos que
+entregou no CitationRegistry, para que possam ser citados como [n].
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from ego.chat.citations import CitationRegistry, format_locator
+from ego.db.models import Source, SourceKind
+from ego.llm import ToolCall, ToolSpec
+from ego.services.sources import SourceNotFound, SourceService
+
+MAX_READ_CHARS = 24_000
+MAX_READ_PAGES = 15
+
+
+@dataclass
+class ToolResult:
+    output: str
+    # Frase curta para o usuário acompanhar o que o EGO está fazendo.
+    status: str
+
+
+class ToolBox:
+    def __init__(self, sources: SourceService, registry: CitationRegistry) -> None:
+        self.sources = sources
+        self.registry = registry
+        self._handlers: dict[str, Callable[..., ToolResult]] = {
+            "buscar_memoria": self.buscar_memoria,
+            "ler_fonte": self.ler_fonte,
+            "listar_fontes": self.listar_fontes,
+        }
+
+    @property
+    def specs(self) -> list[ToolSpec]:
+        return [
+            ToolSpec(
+                name="buscar_memoria",
+                description="Busca trechos relevantes em todas as fontes do Criador "
+                "(PDFs e notas). Use termos diferentes dos já tentados.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "consulta": {"type": "string", "description": "O que procurar."},
+                        "limite": {"type": "integer", "description": "Máx. de trechos (1-10)."},
+                    },
+                    "required": ["consulta"],
+                },
+            ),
+            ToolSpec(
+                name="ler_fonte",
+                description="Lê o texto de uma fonte. Para PDFs, informe o intervalo de "
+                f"páginas (no máximo {MAX_READ_PAGES} por leitura).",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "fonte_id": {"type": "string"},
+                        "pagina_inicial": {"type": "integer"},
+                        "pagina_final": {"type": "integer"},
+                    },
+                    "required": ["fonte_id"],
+                },
+            ),
+            ToolSpec(
+                name="listar_fontes",
+                description="Lista todas as fontes do Criador com id, tipo, título e páginas.",
+                parameters={"type": "object", "properties": {}},
+            ),
+        ]
+
+    def run(self, call: ToolCall) -> ToolResult:
+        handler = self._handlers.get(call.name)
+        if not handler:
+            return ToolResult(f"Ferramenta desconhecida: {call.name}", "Ferramenta desconhecida")
+        try:
+            return handler(**call.arguments)
+        except TypeError as e:  # argumentos errados vindos do modelo
+            return ToolResult(f"Argumentos inválidos para {call.name}: {e}", "Erro de ferramenta")
+
+    # --- ferramentas -----------------------------------------------------
+
+    def buscar_memoria(self, consulta: str, limite: int = 5, **_: Any) -> ToolResult:
+        limite = max(1, min(int(limite), 10))
+        found = self.sources.search(consulta, k=limite)
+        if not found:
+            return ToolResult("Nenhum trecho encontrado.", f"Buscando “{consulta}”")
+        lines = []
+        for hit, title, kind in found:
+            n = self.registry.add(
+                source_id=hit.source_id,
+                source_title=title,
+                source_kind=kind,
+                locator=hit.locator,
+                text=hit.text,
+            )
+            lines.append(f"[{n}] {title} ({format_locator(hit.locator)}): {hit.text}")
+        return ToolResult("\n\n".join(lines), f"Buscando “{consulta}”")
+
+    def ler_fonte(
+        self,
+        fonte_id: str,
+        pagina_inicial: int | None = None,
+        pagina_final: int | None = None,
+        **_: Any,
+    ) -> ToolResult:
+        try:
+            src = self.sources.get(fonte_id)
+        except SourceNotFound:
+            return ToolResult(
+                f"Fonte {fonte_id} não existe. Use listar_fontes.", "Fonte não encontrada"
+            )
+        if src.kind == SourceKind.pdf:
+            return self._read_pdf(src, pagina_inicial, pagina_final)
+        n = self._cite(src, {}, src.content)
+        text = src.content[:MAX_READ_CHARS] or "(nota vazia)"
+        cut = "\n[...texto cortado]" if len(src.content) > MAX_READ_CHARS else ""
+        return ToolResult(f"[{n}] {src.title} (nota):\n{text}{cut}", f"Lendo “{src.title}”")
+
+    def listar_fontes(self, **_: Any) -> ToolResult:
+        items = self.sources.list()
+        if not items:
+            return ToolResult("O Criador ainda não tem fontes.", "Listando fontes")
+        lines = []
+        for s in items:
+            extra = f", {s.meta.get('page_count')} págs." if s.kind == SourceKind.pdf else ""
+            lines.append(f"- id={s.id} | {s.kind.value}{extra} | {s.title}")
+        return ToolResult("\n".join(lines), "Listando fontes")
+
+    # --- auxiliares ------------------------------------------------------
+
+    def _read_pdf(self, src: Source, start: int | None, end: int | None) -> ToolResult:
+        pages = src.pages
+        total = len(pages)
+        first = max(1, start or 1)
+        last = min(total, end or first + MAX_READ_PAGES - 1, first + MAX_READ_PAGES - 1)
+        if first > total:
+            return ToolResult(f"O PDF tem só {total} páginas.", f"Lendo “{src.title}”")
+        out, used = [], 0
+        for p in range(first, last + 1):
+            text = pages[p - 1].strip()
+            if not text:
+                out.append(f"(pág. {p} sem texto extraível)")
+                continue
+            if used + len(text) > MAX_READ_CHARS:
+                out.append(f"[...parou na pág. {p - 1} pelo limite de tamanho]")
+                last = p - 1
+                break
+            n = self._cite(src, {"page": p}, text)
+            out.append(f"[{n}] pág. {p}:\n{text}")
+            used += len(text)
+        label = f"Lendo “{src.title}”, págs. {first}–{last}"
+        header = f"{src.title} (PDF, {total} págs.), páginas {first} a {last}:\n\n"
+        return ToolResult(header + "\n\n".join(out), label)
+
+    def _cite(self, src: Source, locator: dict[str, Any], text: str) -> int:
+        return self.registry.add(
+            source_id=src.id,
+            source_title=src.title,
+            source_kind=src.kind,
+            locator=locator,
+            text=text,
+        )

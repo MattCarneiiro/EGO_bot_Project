@@ -14,6 +14,7 @@ class FakeProvider:
         self.model = model
         self.script = list(script or [])
         self.calls: list[list[Message]] = []
+        self.systems: list[str | None] = []
 
     def complete(
         self,
@@ -24,7 +25,11 @@ class FakeProvider:
         max_tokens: int = 2048,
     ) -> LLMResponse:
         self.calls.append(list(messages))
+        self.systems.append(system)
         if self.script:
             return self.script.pop(0)
         last_user = next((m.content for m in reversed(messages) if m.role == "user"), "")
-        return LLMResponse(text=f"[fake] {last_user}")
+        # Responde ao último parágrafo (a pergunta) e cita o primeiro trecho, se houver.
+        question = last_user.rsplit("\n\n", 1)[-1]
+        cite = " [1]" if "[1]" in last_user else ""
+        return LLMResponse(text=f"[fake] {question}{cite}")
