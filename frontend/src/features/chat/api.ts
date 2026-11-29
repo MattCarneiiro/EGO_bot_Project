@@ -13,6 +13,8 @@ export type ChatEvent =
   | { type: 'status'; text: string }
   | { type: 'assistant_message'; message: ChatMessage }
   | { type: 'error'; detail: string }
+  | { type: 'proposal_created'; proposal_id: string; note_id: string; note_title: string }
+  | { type: 'note_created'; note_id: string; note_title: string }
 
 export const chatKeys = {
   all: ['conversations'] as const,

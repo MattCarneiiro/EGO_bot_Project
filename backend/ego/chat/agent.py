@@ -5,8 +5,8 @@ e chama de novo, até vir uma resposta em texto ou estourar o limite.
 """
 
 from collections.abc import Iterator
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 from ego.chat.tools import ToolBox
 from ego.llm import LLMProvider, Message
@@ -19,8 +19,11 @@ GAVE_UP = (
 
 @dataclass
 class AgentEvent:
-    type: Literal["status", "answer"]
-    text: str
+    # status: o que o EGO está fazendo; event: algo para a interface (proposta, nota);
+    # answer: a resposta final.
+    type: Literal["status", "event", "answer"]
+    text: str = ""
+    data: dict[str, Any] = field(default_factory=dict)
 
 
 def run_agent(
@@ -41,6 +44,8 @@ def run_agent(
         for call in resp.tool_calls:
             result = toolbox.run(call)
             yield AgentEvent("status", result.status)
+            if result.event:
+                yield AgentEvent("event", data=result.event)
             msgs.append(
                 Message(
                     role="tool",

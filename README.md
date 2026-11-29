@@ -125,6 +125,23 @@ reprocessa o PDF. Na busca e no chat elas aparecem como **sua anotação** e sob
 ranking. "Virar nota" cria uma nota markdown com todas as citações (página incluída) e seus
 comentários, ponto de partida para escrever.
 
+### Escrita assistida
+
+O EGO **nunca edita uma nota sozinho**. Ele chama `propor_edicao` e a proposta aparece no topo
+do editor com o diff por palavra; você aceita ou rejeita.
+
+- **Proposta de trecho** (`trecho_original` + `texto_novo`): continua aplicável mesmo que você
+  edite outras partes da nota; só fica inválida se o próprio trecho mudar.
+- **Proposta de nota inteira**: só se aplica se a nota não mudou desde a proposta.
+- Ao aceitar, o editor salva o que estiver pendente antes e depois mostra o texto novo, que já
+  entra na memória.
+- `criar_nota` cria rascunhos, resumos e listas de referências; o chat mostra um atalho para
+  abrir a nota.
+
+Ações rápidas na barra "EGO" do editor viram mensagens no chat (com a nota e o trecho exato):
+com texto selecionado, **Melhorar**, **Encurtar**, **Expandir com fontes** e **Referências**;
+sem seleção, **Revisar**, **Continuar** e **Sugerir referências**.
+
 ### Como o chat funciona
 
 1. A mensagem é salva e o EGO busca os trechos mais relevantes em todas as fontes.
@@ -163,8 +180,11 @@ cd frontend; npm run build; npm run lint
       `listar_fontes`, status em tempo real via SSE, o EGO sabe qual fonte está aberta,
       personalidade configurável.
 - [ ] Streaming token a token (hoje o texto chega inteiro quando o modelo termina).
-- [ ] **Fase 4, Escrita assistida:** ferramentas `propor_edicao` e `criar_nota`, propostas de
-      edição com aceitar/rejeitar.
+- [x] **Escrita assistida:** `propor_edicao` (trecho ou nota inteira) e `criar_nota`; propostas
+      aparecem no editor com diff por palavra e Aceitar/Rejeitar; ações rápidas no editor
+      (melhorar, encurtar, expandir com fontes, referências, revisar, continuar); visualização
+      do markdown.
+- [ ] Inserir citação no texto a partir do chat; exportar nota para .docx/PDF.
 - [x] **Anotações nos PDFs:** selecionar texto e destacar em 4 cores, comentar, painel por PDF,
       destaques entram na busca e no chat como "sua anotação" (com prioridade no ranking),
       ferramenta `listar_anotacoes`, "Virar nota" junta destaques e comentários numa nota.

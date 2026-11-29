@@ -8,10 +8,15 @@ const PdfReader = lazy(() =>
   import('../reader/PdfReader').then((m) => ({ default: m.PdfReader })),
 )
 
-type Props = { target: Target; onDeleted: () => void; onOpenSource: (id: string) => void }
+type Props = {
+  target: Target
+  onDeleted: () => void
+  onOpenSource: (id: string) => void
+  onAsk: (prompt: string) => void
+}
 
 /** Abre qualquer fonte no visualizador certo para o tipo dela. */
-export function SourceView({ target, onDeleted, onOpenSource }: Props) {
+export function SourceView({ target, onDeleted, onOpenSource, onAsk }: Props) {
   const source = useSource(target.sourceId)
 
   if (source.isLoading) return <Centered>Carregando…</Centered>
@@ -21,7 +26,7 @@ export function SourceView({ target, onDeleted, onOpenSource }: Props) {
   switch (src.kind) {
     case 'note':
       // key: reinicia o estado local ao trocar de nota.
-      return <NoteEditor key={src.id} note={src} onDeleted={onDeleted} />
+      return <NoteEditor key={src.id} note={src} onDeleted={onDeleted} onAsk={onAsk} />
     case 'pdf':
       return (
         <Suspense fallback={<Centered>Abrindo leitor…</Centered>}>

@@ -138,3 +138,36 @@ class Annotation(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)
 
     source: Mapped[Source] = relationship(back_populates="annotations")
+
+
+class ProposalStatus(enum.StrEnum):
+    pending = "pending"
+    accepted = "accepted"
+    rejected = "rejected"
+
+
+class EditProposal(Base):
+    """Edição que o EGO propõe numa nota. Nada muda até o Criador aceitar.
+
+    Dois modos:
+    - trecho (`original_snippet` preenchido): troca um trecho exato por `new_text`;
+      continua aplicável mesmo se o resto da nota mudar.
+    - nota inteira (`original_snippet` vazio): troca todo o conteúdo; só é
+      aplicável se a nota ainda estiver como em `base_content`.
+    """
+
+    __tablename__ = "edit_proposals"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"), index=True)
+    original_snippet: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_text: Mapped[str] = mapped_column(Text)
+    base_content: Mapped[str] = mapped_column(Text, default="")
+    justification: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[ProposalStatus] = mapped_column(
+        Enum(ProposalStatus, native_enum=False), default=ProposalStatus.pending
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    source: Mapped[Source] = relationship()

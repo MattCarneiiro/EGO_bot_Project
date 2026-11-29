@@ -11,6 +11,7 @@ from typing import Any
 from ego.chat.citations import CitationRegistry, format_locator
 from ego.db.models import Source, SourceKind
 from ego.llm import ToolCall, ToolSpec
+from ego.services.proposals import ProposalService
 from ego.services.sources import (
     SourceNotFound,
     SourceService,
@@ -28,18 +29,29 @@ class ToolResult:
     output: str
     # Frase curta para o usuário acompanhar o que o EGO está fazendo.
     status: str
+    # Evento para a interface (ex.: proposta criada), repassado no stream do chat.
+    event: dict[str, Any] | None = None
 
 
 class ToolBox:
-    def __init__(self, sources: SourceService, registry: CitationRegistry) -> None:
+    def __init__(
+        self,
+        sources: SourceService,
+        registry: CitationRegistry,
+        proposals: ProposalService | None = None,
+    ) -> None:
         self.sources = sources
         self.registry = registry
+        self.proposals = proposals
         self._handlers: dict[str, Callable[..., ToolResult]] = {
             "buscar_memoria": self.buscar_memoria,
             "ler_fonte": self.ler_fonte,
             "listar_fontes": self.listar_fontes,
             "listar_anotacoes": self.listar_anotacoes,
         }
+        if proposals is not None:
+            self._handlers["propor_edicao"] = self.propor_edicao
+            self._handlers["criar_nota"] = self.criar_nota
 
     @property
     def specs(self) -> list[ToolSpec]:
@@ -90,6 +102,45 @@ class ToolBox:
                 name="listar_fontes",
                 description="Lista todas as fontes do Criador com id, tipo, título e páginas.",
                 parameters={"type": "object", "properties": {}},
+            ),
+        ] + (self._writing_specs() if self.proposals is not None else [])
+
+    @staticmethod
+    def _writing_specs() -> list[ToolSpec]:
+        return [
+            ToolSpec(
+                name="propor_edicao",
+                description="Propõe uma edição numa NOTA do Criador. Nada muda até ele aceitar "
+                "no editor. Para mudar só um pedaço, passe trecho_original (copiado EXATAMENTE "
+                "da nota, único) e texto_novo com o substituto. Sem trecho_original, texto_novo "
+                "substitui a nota inteira. Leia a nota com ler_fonte antes.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "nota_id": {"type": "string"},
+                        "texto_novo": {"type": "string"},
+                        "trecho_original": {"type": "string"},
+                        "justificativa": {
+                            "type": "string",
+                            "description": "Uma frase dizendo o que mudou e por quê.",
+                        },
+                    },
+                    "required": ["nota_id", "texto_novo", "justificativa"],
+                },
+            ),
+            ToolSpec(
+                name="criar_nota",
+                description="Cria uma nota nova (rascunho, resumo, roteiro, lista de "
+                "referências). Use markdown. Ao usar fontes, cite no texto como "
+                "(Título, pág. X).",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "titulo": {"type": "string"},
+                        "conteudo": {"type": "string"},
+                    },
+                    "required": ["titulo", "conteudo"],
+                },
             ),
         ]
 
@@ -181,6 +232,44 @@ class ToolBox:
         if not blocks:
             return ToolResult("Nenhuma anotação encontrada.", label)
         return ToolResult("\n\n".join(blocks), label)
+
+    def propor_edicao(
+        self,
+        nota_id: str,
+        texto_novo: str,
+        justificativa: str = "",
+        trecho_original: str | None = None,
+        **_: Any,
+    ) -> ToolResult:
+        assert self.proposals is not None
+        try:
+            p = self.proposals.propose(nota_id, texto_novo, justificativa, trecho_original)
+        except SourceNotFound:
+            return ToolResult(f"Nota {nota_id} não existe.", "Nota não encontrada")
+        except ValueError as e:
+            # Volta para o modelo corrigir (ex.: trecho não encontrado).
+            return ToolResult(f"Proposta recusada: {e}", "Ajustando a proposta")
+        title = p.source.title
+        return ToolResult(
+            "Proposta enviada ao editor do Criador; ele vai aceitar ou rejeitar. "
+            "Diga a ele o que propôs, sem repetir o texto inteiro.",
+            f"Propondo edição em “{title}”",
+            event={
+                "type": "proposal_created",
+                "proposal_id": p.id,
+                "note_id": p.source_id,
+                "note_title": title,
+            },
+        )
+
+    def criar_nota(self, titulo: str, conteudo: str, **_: Any) -> ToolResult:
+        titulo = " ".join(titulo.split())[:300] or "Rascunho do EGO"
+        note = self.sources.create_note(titulo, conteudo)
+        return ToolResult(
+            f"Nota criada: id={note.id}, título “{note.title}”.",
+            f"Criando a nota “{note.title}”",
+            event={"type": "note_created", "note_id": note.id, "note_title": note.title},
+        )
 
     # --- auxiliares ------------------------------------------------------
 

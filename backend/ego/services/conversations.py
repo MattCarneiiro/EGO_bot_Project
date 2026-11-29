@@ -15,6 +15,7 @@ from ego.chat.tools import ToolBox
 from ego.core.config import Settings
 from ego.db.models import ChatMessage, Conversation
 from ego.llm import LLMError, LLMProvider, Message
+from ego.services.proposals import ProposalService
 from ego.services.sources import SourceNotFound, SourceService
 
 log = logging.getLogger(__name__)
@@ -103,11 +104,13 @@ class ConversationService:
                 self.llm,
                 system=system,
                 messages=messages,
-                toolbox=ToolBox(self.sources, registry),
+                toolbox=ToolBox(self.sources, registry, ProposalService(self.db, self.sources)),
                 max_steps=self.settings.chat_max_tool_steps,
             ):
                 if ev.type == "status":
                     yield {"type": "status", "text": ev.text}
+                elif ev.type == "event":
+                    yield ev.data
                 else:
                     answer = ev.text
         except LLMError as e:

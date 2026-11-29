@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { SearchHit } from '../api/client'
 import { ChatPanel } from '../features/chat/ChatPanel'
+import type { ChatRequest } from '../features/chat/ChatPanel'
 import { SearchPanel } from '../features/search/SearchPanel'
 import { SourceList } from '../features/sources/SourceList'
 import { HealthBadge } from '../features/system/HealthBadge'
@@ -13,6 +14,14 @@ type SideTab = 'chat' | 'search'
 export function App() {
   const [target, setTarget] = useState<Target | null>(null)
   const [tab, setTab] = useState<SideTab>('chat')
+  const [chatRequest, setChatRequest] = useState<ChatRequest | null>(null)
+
+  // Ações do editor viram mensagens no chat.
+  const askEgo = (text: string) => {
+    setTab('chat')
+    setChatRequest({ text, nonce: Date.now() })
+  }
+  const openSource = (id: string) => setTarget(makeTarget(id))
 
   // Resultado de busca e citação do chat levam ao mesmo lugar: fonte + página + trecho.
   const openPassage = (p: { source_id: string; locator: unknown; text: string }) => {
@@ -40,7 +49,8 @@ export function App() {
             <SourceView
               target={target}
               onDeleted={() => setTarget(null)}
-              onOpenSource={(id) => setTarget(makeTarget(id))}
+              onOpenSource={openSource}
+              onAsk={askEgo}
             />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">
@@ -67,7 +77,12 @@ export function App() {
           </nav>
           {/* Os dois ficam montados para não perder estado ao trocar de aba. */}
           <div className={tab === 'chat' ? 'min-h-0 flex-1' : 'hidden'}>
-            <ChatPanel activeSourceId={target?.sourceId ?? null} onOpenCitation={openPassage} />
+            <ChatPanel
+              activeSourceId={target?.sourceId ?? null}
+              onOpenCitation={openPassage}
+              onOpenSource={openSource}
+              request={chatRequest}
+            />
           </div>
           <div className={tab === 'search' ? 'min-h-0 flex-1' : 'hidden'}>
             <SearchPanel onOpen={(hit: SearchHit) => openPassage(hit)} />

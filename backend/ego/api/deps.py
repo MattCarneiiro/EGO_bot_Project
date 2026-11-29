@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ego.core.container import Container
 from ego.services.annotations import AnnotationService
 from ego.services.conversations import ConversationService
+from ego.services.proposals import ProposalService
 from ego.services.sources import SourceService
 
 
@@ -50,3 +51,11 @@ def get_annotation_service(container: ContainerDep, db: DbDep) -> AnnotationServ
 
 
 AnnotationServiceDep = Annotated[AnnotationService, Depends(get_annotation_service)]
+
+
+def get_proposal_service(container: ContainerDep, db: DbDep) -> ProposalService:
+    sources = SourceService(db, container.memory, container.settings.files_dir)
+    return ProposalService(db, sources)
+
+
+ProposalServiceDep = Annotated[ProposalService, Depends(get_proposal_service)]

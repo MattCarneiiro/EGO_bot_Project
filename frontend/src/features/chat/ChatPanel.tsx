@@ -15,15 +15,21 @@ import { MessageBody } from './MessageBody'
 
 const STORAGE_KEY = 'ego.activeConversation'
 
+export type ChatRequest = { text: string; nonce: number }
+
 type Props = {
   /** Fonte aberta no workspace: o EGO entende "isso", "este PDF". */
   activeSourceId: string | null
   onOpenCitation: (c: Citation) => void
+  onOpenSource: (id: string) => void
+  /** Pedido vindo de fora (ações do editor): é enviado assim que chega. */
+  request: ChatRequest | null
 }
 
 type Pending = { user: ChatMessage; status: string; error?: string }
+type Notice = { key: string; kind: 'proposal' | 'note'; noteId: string; title: string }
 
-export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
+export function ChatPanel({ activeSourceId, onOpenCitation, onOpenSource, request }: Props) {
   const qc = useQueryClient()
   const conversations = useConversations()
   const createConv = useCreateConversation()
@@ -32,7 +38,9 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
   const conversation = useConversation(convId)
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
+  const [notices, setNotices] = useState<Notice[]>([])
   const endRef = useRef<HTMLDivElement>(null)
+  const handledRequest = useRef<number | null>(null)
 
   useEffect(() => {
     if (convId) localStorage.setItem(STORAGE_KEY, convId)
@@ -48,10 +56,10 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, pending?.status, pending?.error])
 
-  const send = async () => {
-    const content = input.trim()
+  const send = async (text?: string) => {
+    const content = (text ?? input).trim()
     if (!content || pending) return
-    setInput('')
+    if (text === undefined) setInput('')
 
     let id = convId
     if (!id) {
@@ -89,6 +97,20 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
           case 'error':
             setPending((p) => p && { ...p, error: ev.detail })
             break
+          case 'proposal_created':
+            qc.invalidateQueries({ queryKey: ['proposals', ev.note_id] })
+            setNotices((n) => [
+              ...n,
+              { key: ev.proposal_id, kind: 'proposal', noteId: ev.note_id, title: ev.note_title },
+            ])
+            break
+          case 'note_created':
+            qc.invalidateQueries({ queryKey: ['sources'], exact: true })
+            setNotices((n) => [
+              ...n,
+              { key: ev.note_id, kind: 'note', noteId: ev.note_id, title: ev.note_title },
+            ])
+            break
         }
       })
     } catch (e) {
@@ -99,6 +121,15 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
     }
   }
 
+  // Pedido das ações do editor: envia uma vez por pedido.
+  useEffect(() => {
+    if (!request || handledRequest.current === request.nonce || pending) return
+    handledRequest.current = request.nonce
+    send(request.text)
+    // send muda a cada render; só o pedido novo importa aqui.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.nonce, pending])
+
   // A mensagem do usuário só aparece "pendente" até o servidor confirmar.
   const showPendingUser = pending && pending.user.id === 'pending'
 
@@ -107,7 +138,10 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
       <div className="flex items-center gap-1.5 border-b border-zinc-800 px-3 py-2">
         <select
           value={convId ?? ''}
-          onChange={(e) => setConvId(e.target.value || null)}
+          onChange={(e) => {
+            setConvId(e.target.value || null)
+            setNotices([])
+          }}
           className="min-w-0 flex-1 truncate rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-200 outline-none"
         >
           <option value="">Nova conversa</option>
@@ -118,7 +152,10 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
           ))}
         </select>
         <button
-          onClick={() => setConvId(null)}
+          onClick={() => {
+            setConvId(null)
+            setNotices([])
+          }}
           title="Nova conversa"
           className="rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white"
         >
@@ -151,6 +188,30 @@ export function ChatPanel({ activeSourceId, onOpenCitation }: Props) {
           <Bubble key={m.id} message={m} onOpenCitation={onOpenCitation} />
         ))}
         {showPendingUser && <Bubble message={pending.user} onOpenCitation={onOpenCitation} />}
+
+        {notices.map((n) => (
+          <div
+            key={n.key}
+            className="flex items-center gap-2 rounded-md border border-violet-500/30 bg-violet-950/30 px-3 py-2 text-xs"
+          >
+            <span className="flex-1 text-violet-200">
+              {n.kind === 'proposal' ? 'Proposta de edição em ' : 'Nota criada: '}“{n.title}”
+            </span>
+            <button
+              onClick={() => onOpenSource(n.noteId)}
+              className="rounded bg-violet-600 px-2 py-0.5 text-white hover:bg-violet-500"
+            >
+              {n.kind === 'proposal' ? 'Revisar' : 'Abrir'}
+            </button>
+            <button
+              onClick={() => setNotices((all) => all.filter((x) => x.key !== n.key))}
+              className="text-zinc-500 hover:text-white"
+              title="Dispensar"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
 
         {pending && !pending.error && (
           <p className="animate-pulse text-xs text-violet-300">{pending.status}…</p>

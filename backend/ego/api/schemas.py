@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ego.chat.citations import Citation
-from ego.db.models import AnnotationColor, SourceKind
+from ego.db.models import AnnotationColor, ProposalStatus, SourceKind
 
 
 class HealthOut(BaseModel):
@@ -122,3 +122,18 @@ class AnnotationCreate(BaseModel):
 class AnnotationUpdate(BaseModel):
     comment: str | None = None
     color: AnnotationColor | None = None
+
+
+class ProposalOut(BaseModel):
+    id: str
+    source_id: str
+    # Vazio = a proposta troca a nota inteira.
+    original_snippet: str | None
+    new_text: str
+    justification: str
+    status: ProposalStatus
+    created_at: datetime
+    current_content: str
+    # Como a nota fica se aceitar. None = não dá mais para aplicar (ver `problem`).
+    proposed_content: str | None
+    problem: str | None

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from ego import __version__
 from ego.api.annotation_routes import router as annotation_router
 from ego.api.chat_routes import router as chat_router
+from ego.api.proposal_routes import router as proposal_router
 from ego.api.routes import router
 from ego.core.config import get_settings
 from ego.core.container import Container, build_container
@@ -55,6 +56,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(chat_router)
     app.include_router(annotation_router)
+    app.include_router(proposal_router)
     return app
 
 
