@@ -8,6 +8,9 @@ import re
 
 from ego.memory.base import ChunkIn
 
+# Mude quando o recorte mudar: força reindexação de tudo no próximo boot.
+CHUNKER_VERSION = "1"
+
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 
 

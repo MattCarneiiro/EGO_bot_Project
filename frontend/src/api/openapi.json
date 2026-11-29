@@ -405,6 +405,25 @@
               "default": 5,
               "title": "K"
             }
+          },
+          {
+            "name": "per_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Máx. de trechos por fonte (mais variedade).",
+              "title": "Per Source"
+            },
+            "description": "Máx. de trechos por fonte (mais variedade)."
           }
         ],
         "responses": {
@@ -1038,6 +1057,17 @@
           "score": {
             "type": "number",
             "title": "Score"
+          },
+          "matched_by": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "semantic",
+                "keyword"
+              ]
+            },
+            "type": "array",
+            "title": "Matched By"
           }
         },
         "type": "object",
@@ -1047,7 +1077,8 @@
           "source_kind",
           "text",
           "locator",
-          "score"
+          "score",
+          "matched_by"
         ],
         "title": "SearchHitOut"
       },

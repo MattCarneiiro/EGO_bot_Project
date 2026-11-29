@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from ego.main import create_app
+from ego.memory.inmemory import InMemoryStore
 
 
 def test_health(client):
@@ -50,7 +51,7 @@ def test_memory_is_rebuilt_from_db_on_boot(container):
     with TestClient(create_app(container)) as c:
         c.post("/api/notes", json={"title": "N", "content": "Memória persistente no banco."})
 
-    container.memory._chunks.clear()  # simula reinício: índice vazio, banco intacto
+    container.memory = InMemoryStore()  # simula reinício: índice vazio, banco intacto
 
     with TestClient(create_app(container)) as c:
         hits = c.get("/api/search", params={"q": "persistente"}).json()

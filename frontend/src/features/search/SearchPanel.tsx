@@ -18,7 +18,9 @@ export function SearchPanel({ onOpen }: Props) {
 
   const results = useQuery({
     queryKey: ['search', q],
-    queryFn: () => unwrap(api.GET('/api/search', { params: { query: { q, k: 8 } } })),
+    // No máx. 2 trechos por fonte: a lista mostra mais referências diferentes.
+    queryFn: () =>
+      unwrap(api.GET('/api/search', { params: { query: { q, k: 10, per_source: 2 } } })),
     enabled: q.length > 0,
   })
 
@@ -48,12 +50,32 @@ export function SearchPanel({ onOpen }: Props) {
           >
             <div className="mb-1 flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-medium text-violet-300">{hit.source_title}</span>
-              <span className="shrink-0 text-zinc-500">{formatLocator(hit.locator)}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-zinc-500">
+                <MatchBadge matchedBy={hit.matched_by} />
+                {formatLocator(hit.locator)}
+              </span>
             </div>
             <p className="line-clamp-3 text-sm text-zinc-300">{hit.text}</p>
           </button>
         ))}
       </div>
     </div>
+  )
+}
+
+/** Como o trecho foi achado: pelo sentido, pela palavra exata, ou pelos dois. */
+function MatchBadge({ matchedBy }: { matchedBy: SearchHit['matched_by'] }) {
+  const semantic = matchedBy.includes('semantic')
+  const keyword = matchedBy.includes('keyword')
+  const [label, title, cls] =
+    semantic && keyword
+      ? ['sentido + termo', 'Achado pelo sentido e pelas palavras exatas', 'text-emerald-400']
+      : semantic
+        ? ['sentido', 'Achado pelo sentido, sem as palavras exatas', 'text-sky-400']
+        : ['termo', 'Achado pelas palavras exatas', 'text-amber-400']
+  return (
+    <span title={title} className={`text-[10px] ${cls}`}>
+      {label}
+    </span>
   )
 }

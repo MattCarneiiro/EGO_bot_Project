@@ -116,6 +116,9 @@ def search(
     svc: SourceServiceDep,
     q: str = Query(min_length=1),
     k: int = Query(default=5, ge=1, le=50),
+    per_source: int | None = Query(
+        default=None, ge=1, description="Máx. de trechos por fonte (mais variedade)."
+    ),
 ):
     return [
         SearchHitOut(
@@ -125,6 +128,7 @@ def search(
             text=h.text,
             locator=h.locator,
             score=h.score,
+            matched_by=h.matched_by,
         )
-        for h, title, kind in svc.search(q, k)
+        for h, title, kind in svc.search(q, k, max_per_source=per_source)
     ]

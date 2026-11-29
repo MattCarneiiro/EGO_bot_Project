@@ -146,7 +146,8 @@ class ConversationService:
         return msg
 
     def _initial_context(self, text: str, registry: CitationRegistry) -> str:
-        found = self.sources.search(text, k=self.settings.chat_initial_hits)
+        # No máx. 2 trechos por fonte: a resposta enxerga mais referências diferentes.
+        found = self.sources.search(text, k=self.settings.chat_initial_hits, max_per_source=2)
         if not found:
             return "(Nenhum trecho das fontes parece relevante.)\n\nMensagem do Criador:"
         lines = ["Trechos das fontes do Criador encontrados para esta mensagem:"]

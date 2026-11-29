@@ -52,14 +52,16 @@ frontend/                   React + TypeScript + Vite + Tailwind + TanStack Quer
 | Contrato | Arquivo | Implementações |
 |---|---|---|
 | `LLMProvider.complete(messages, system, tools)` | `backend/ego/llm/base.py` | fake, gemini, anthropic, ollama |
-| `MemoryStore.index / delete / search` | `backend/ego/memory/base.py` | inmemory (Solipsys em breve) |
+| `MemoryStore.index / delete / search / fingerprints` | `backend/ego/memory/base.py` | solipsys (padrão), inmemory (testes) |
 
 O loop de ferramentas da IA (pedir tool, executar, devolver resultado) fica nos serviços, não nos
 provedores, então funciona igual com qualquer modelo.
 
 ## Como rodar
 
-Pré-requisitos: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 20+.
+Pré-requisitos: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 20+, e o repositório
+[project-solipsys](https://github.com/MattCarneiiro/project-solipsys) clonado **ao lado** deste
+(`../project-solipsys`), na branch `v2`: o backend o usa como dependência local editável.
 
 ```powershell
 # Backend (porta 8000)
@@ -90,6 +92,26 @@ EGO_GEMINI_API_KEY=...
 
 Instale o SDK correspondente com `uv sync --extra gemini` ou `uv sync --extra anthropic`.
 O Ollama não precisa de SDK.
+
+### Como a busca funciona
+
+A memória é o [Solipsys](https://github.com/MattCarneiiro/project-solipsys), com busca **híbrida**:
+
+- **Sentido:** embeddings multilíngues locais (`paraphrase-multilingual-MiniLM-L12-v2`, ~220 MB,
+  baixado uma vez para `~/.cache/ego/models`). Uma pergunta em português acha artigos em inglês e
+  trechos que dizem a mesma coisa com outras palavras.
+- **Termo exato:** índice de palavras (SQLite FTS5) para nomes de autores, siglas e termos
+  técnicos. Ignora acentos e maiúsculas.
+- Os dois rankings são fundidos; trechos achados pelos dois sobem. A Busca mostra por onde cada
+  trecho foi achado (`sentido`, `termo`, `sentido + termo`) e limita 2 trechos por fonte para
+  mostrar mais referências diferentes. O chat faz o mesmo.
+- O título de cada fonte entra na busca: renomear um PDF para "Schoenfeld 2017 meta-análise" faz
+  ele aparecer quando você busca pelo autor.
+- O índice fica em `backend/data/memory`. No boot, só as fontes que mudaram são reindexadas
+  (fingerprint por fonte); trocar o modelo reindexa tudo sozinho.
+
+Num teste com 10 perguntas em português sobre um acervo PT/EN de artigos de treino, o artigo certo
+ficou entre os 3 primeiros em 10/10 (antes, só palavra-chave: 6/10).
 
 ### Como o chat funciona
 
@@ -132,7 +154,8 @@ cd frontend; npm run build; npm run lint
 - [ ] **Fase 4, Escrita assistida:** ferramentas `propor_edicao` e `criar_nota`, propostas de
       edição com aceitar/rejeitar.
 - [ ] **Fase 5, Âncoras e painel de evidências.**
-- [ ] **Adaptador Solipsys:** depende de a lib suportar substituir/apagar trechos por fonte,
-      filtrar busca por fonte e receber trechos já recortados com metadados livres.
+- [x] **Busca por sentido (Solipsys 0.3):** embeddings multilíngues locais + palavra exata,
+      variedade de fontes nos resultados, título como contexto, reindexação incremental.
+- [ ] Publicar o Solipsys (tag/PyPI ou dependência git) para não depender da pasta vizinha.
 - [ ] Migrações com Alembic quando o schema estabilizar. Até lá, mudanças no modelo exigem
       apagar `backend/data/` (a memória é reconstruída, mas as fontes se perdem).

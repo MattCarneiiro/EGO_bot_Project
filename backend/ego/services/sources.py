@@ -4,6 +4,7 @@ O banco é a fonte da verdade. A memória é derivada: sempre que o
 conteúdo de uma fonte muda, os trechos dela são reindexados.
 """
 
+import hashlib
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 from ego.db.models import PAGE_BREAK, Source, SourceKind
 from ego.ingest.pdf import extract_pdf
 from ego.memory import ChunkIn, MemoryStore, SearchHit
-from ego.memory.chunking import chunk_markdown, chunk_pages
+from ego.memory.chunking import CHUNKER_VERSION, chunk_markdown, chunk_pages
 
 log = logging.getLogger(__name__)
 
@@ -52,9 +53,11 @@ class SourceService:
             raise SourceNotFound(f"arquivo de {source_id} sumiu do disco")
         return path
 
-    def search(self, query: str, k: int = 5) -> list[tuple[SearchHit, str, SourceKind]]:
+    def search(
+        self, query: str, k: int = 5, max_per_source: int | None = None
+    ) -> list[tuple[SearchHit, str, SourceKind]]:
         """Busca na memória e anexa título/tipo da fonte (sem carregar o conteúdo)."""
-        hits = self.memory.search(query, k=k)
+        hits = self.memory.search(query, k=k, max_per_source=max_per_source)
         ids = {h.source_id for h in hits}
         rows = self.db.execute(
             select(Source.id, Source.title, Source.kind).where(Source.id.in_(ids))
@@ -84,12 +87,14 @@ class SourceService:
         src = self.get(source_id)
         if src.kind != SourceKind.note:
             raise ValueError("Só notas podem ser editadas.")
-        if title is not None:
-            src.title = title
-        if tags is not None:
-            src.tags = tags
+        changed = False
+        if title is not None and title != src.title:
+            src.title, changed = title, True
+        if tags is not None and tags != src.tags:
+            src.tags, changed = tags, True
         if content is not None and content != src.content:
-            src.content = content
+            src.content, changed = content, True
+        if changed:
             self._reindex(src)
         self.db.commit()
         return src
@@ -133,7 +138,9 @@ class SourceService:
 
     def rename(self, source_id: str, title: str) -> Source:
         src = self.get(source_id)
-        src.title = title
+        if title != src.title:
+            src.title = title
+            self._reindex(src)  # o título entra na busca como contexto
         self.db.commit()
         return src
 
@@ -145,13 +152,33 @@ class SourceService:
         self.db.delete(src)
         self.db.commit()
 
-    def reindex_all(self) -> int:
-        """Reconstrói a memória a partir do banco (usado no boot)."""
-        total = 0
+    def sync_memory(self) -> tuple[int, int]:
+        """Deixa a memória igual ao banco (usado no boot).
+
+        Reindexa só as fontes cujo fingerprint mudou (ou todas, se a memória não
+        persiste ou trocou de modelo) e remove do índice o que não existe mais.
+        Retorna (fontes reindexadas, fontes removidas do índice).
+        """
+        indexed = self.memory.fingerprints()
+        reindexed = 0
+        seen: set[str] = set()
         for src in self.db.scalars(select(Source)):
-            total += self._reindex(src)
+            seen.add(src.id)
+            if indexed.get(src.id) != self.fingerprint(src):
+                log.info("Indexando “%s”", src.title)
+                self._reindex(src)
+                reindexed += 1
+        orphans = set(indexed) - seen
+        for sid in orphans:
+            self.memory.delete(sid)
         self.db.commit()
-        return total
+        return reindexed, len(orphans)
+
+    @staticmethod
+    def fingerprint(src: Source) -> str:
+        """Muda sempre que o que vai para a memória mudaria."""
+        raw = f"{CHUNKER_VERSION}|{src.kind}|{src.title}|{','.join(src.tags)}|{src.content}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def _chunks(self, src: Source) -> list[ChunkIn]:
         match src.kind:
@@ -162,6 +189,12 @@ class SourceService:
         return []
 
     def _reindex(self, src: Source) -> int:
-        n = self.memory.index(src.id, self._chunks(src), tags=src.tags)
+        n = self.memory.index(
+            src.id,
+            self._chunks(src),
+            tags=src.tags,
+            context=src.title,
+            fingerprint=self.fingerprint(src),
+        )
         src.indexed_at = datetime.now(UTC)
         return n

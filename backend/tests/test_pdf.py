@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from ego.main import create_app
 from ego.memory.chunking import chunk_pages
+from ego.memory.inmemory import InMemoryStore
 from tests.pdfgen import make_pdf
 
 
@@ -69,7 +70,7 @@ def test_note_has_no_file(client):
 def test_pdf_reindexed_on_boot(container):
     with TestClient(create_app(container)) as c:
         upload(c, make_pdf(["Griffith e a Mao de Deus."]))
-    container.memory._chunks.clear()
+    container.memory = InMemoryStore()  # simula reinício: índice vazio, banco intacto
     with TestClient(create_app(container)) as c:
         assert c.get("/api/search", params={"q": "griffith"}).json()[0]["locator"] == {"page": 1}
 

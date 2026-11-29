@@ -11,8 +11,11 @@ def build_memory(settings: Settings) -> MemoryStore:
 
             return InMemoryStore()
         case "solipsys":
-            raise NotImplementedError(
-                "Adaptador Solipsys ainda não existe: a lib precisa de "
-                "substituir/apagar trechos por fonte. Use EGO_MEMORY_BACKEND=inmemory."
+            from ego.memory.solipsys_store import SolipsysMemory
+
+            return SolipsysMemory(
+                settings.memory_dir,
+                model=settings.embedding_model or None,
+                models_dir=settings.models_dir,
             )
     raise ValueError(f"Memória desconhecida: {settings.memory_backend}")

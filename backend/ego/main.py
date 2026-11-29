@@ -13,6 +13,15 @@ from ego.services.sources import SourceService
 
 log = logging.getLogger("ego")
 
+# Logs do EGO e do Solipsys no terminal (o uvicorn só configura os dele).
+for _name in ("ego", "solipsys"):
+    _logger = logging.getLogger(_name)
+    if not _logger.handlers:
+        _handler = logging.StreamHandler()
+        _handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
+        _logger.addHandler(_handler)
+        _logger.setLevel(logging.INFO)
+
 
 def create_app(container: Container | None = None) -> FastAPI:
     @asynccontextmanager
@@ -20,16 +29,19 @@ def create_app(container: Container | None = None) -> FastAPI:
         c = container or build_container(get_settings())
         app.state.container = c
         with c.sessions() as db:
-            n = SourceService(db, c.memory, c.settings.files_dir).reindex_all()
+            reindexed, removed = SourceService(db, c.memory, c.settings.files_dir).sync_memory()
         log.info(
-            "EGO pronto: llm=%s/%s memória=%s (%d trechos)",
+            "EGO pronto: llm=%s/%s memória=%s (%d fontes reindexadas, %d removidas do índice)",
             c.llm.name,
             c.llm.model,
             c.memory.name,
-            n,
+            reindexed,
+            removed,
         )
         yield
         c.engine.dispose()
+        if close := getattr(c.memory, "close", None):
+            close()
 
     settings = container.settings if container else get_settings()
     app = FastAPI(title="EGO", version=__version__, lifespan=lifespan)

@@ -39,13 +39,18 @@ class ToolBox:
         return [
             ToolSpec(
                 name="buscar_memoria",
-                description="Busca trechos relevantes em todas as fontes do Criador "
-                "(PDFs e notas). Use termos diferentes dos já tentados.",
+                description="Busca trechos nas fontes do Criador (PDFs e notas) pelo sentido "
+                "e por palavras exatas, em qualquer idioma. Use termos diferentes dos já "
+                "tentados; para levantar referências, use max_por_fonte=1.",
                 parameters={
                     "type": "object",
                     "properties": {
                         "consulta": {"type": "string", "description": "O que procurar."},
                         "limite": {"type": "integer", "description": "Máx. de trechos (1-10)."},
+                        "max_por_fonte": {
+                            "type": "integer",
+                            "description": "Máx. de trechos de uma mesma fonte (padrão 2).",
+                        },
                     },
                     "required": ["consulta"],
                 },
@@ -82,9 +87,11 @@ class ToolBox:
 
     # --- ferramentas -----------------------------------------------------
 
-    def buscar_memoria(self, consulta: str, limite: int = 5, **_: Any) -> ToolResult:
+    def buscar_memoria(
+        self, consulta: str, limite: int = 5, max_por_fonte: int = 2, **_: Any
+    ) -> ToolResult:
         limite = max(1, min(int(limite), 10))
-        found = self.sources.search(consulta, k=limite)
+        found = self.sources.search(consulta, k=limite, max_per_source=max(1, int(max_por_fonte)))
         if not found:
             return ToolResult("Nenhum trecho encontrado.", f"Buscando “{consulta}”")
         lines = []

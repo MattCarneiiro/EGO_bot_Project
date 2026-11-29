@@ -351,6 +351,8 @@ export interface components {
             };
             /** Score */
             score: number;
+            /** Matched By */
+            matched_by: ("semantic" | "keyword")[];
         };
         /** SourceDetail */
         SourceDetail: {
@@ -721,6 +723,8 @@ export interface operations {
             query: {
                 q: string;
                 k?: number;
+                /** @description Máx. de trechos por fonte (mais variedade). */
+                per_source?: number | null;
             };
             header?: never;
             path?: never;

@@ -55,6 +55,7 @@ class SearchHitOut(BaseModel):
     text: str
     locator: dict[str, Any]
     score: float
+    matched_by: list[Literal["semantic", "keyword"]]
 
 
 class ConversationOut(BaseModel):
