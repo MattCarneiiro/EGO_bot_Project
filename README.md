@@ -1,0 +1,115 @@
+# EGO
+
+Segundo cérebro local: pesquisa nas suas fontes (PDFs e notas), escrita assistida por IA e busca
+semântica em tudo que você guardou. Roda na sua máquina, com qualquer provedor de IA.
+
+## Ideia central: tudo é Fonte
+
+Uma **Fonte** é qualquer coisa que o EGO conhece. PDFs que você sobe e notas que você escreve
+compartilham o mesmo modelo (`Source`) e passam pelo mesmo caminho:
+
+```
+conteúdo ──► recortador do tipo (pdf, note, ...) ──► trechos com localização ──► memória
+                                                       {page: 4}
+                                                       {section: "Ideias", paragraph: 2}
+```
+
+- O **banco (SQLite)** é a fonte da verdade. A **memória** é derivada e é reconstruída a partir
+  dele no boot.
+- Editar uma nota reindexa só aquela nota, substituindo os trechos antigos.
+- Busca, citações, âncoras e ferramentas da IA funcionam igual para qualquer tipo de fonte.
+  Um tipo novo (web, YouTube, docx) só precisa de um recortador.
+
+## Estrutura
+
+```
+backend/                    FastAPI + SQLAlchemy (Python 3.12+, uv)
+  ego/
+    main.py                 cria a app; reindexa a memória no boot
+    core/config.py          configurações via .env (prefixo EGO_)
+    core/container.py       monta banco, IA e memória (injeção de dependências)
+    db/                     modelos (Source) e sessão SQLite
+    llm/                    contrato LLMProvider + fake, gemini, anthropic, ollama
+    memory/                 contrato MemoryStore + inmemory; recortadores (chunking)
+    services/               regras de negócio (SourceService)
+    api/                    rotas HTTP, schemas e dependências
+  scripts/export_openapi.py gera o contrato usado pelo frontend
+  tests/
+
+frontend/                   React + TypeScript + Vite + Tailwind + TanStack Query
+  src/
+    api/                    cliente tipado gerado do OpenAPI (não editar schema.d.ts)
+    app/App.tsx             layout: fontes | editor | memória
+    features/               uma pasta por funcionalidade (sources, editor, search, system)
+```
+
+### Contratos que isolam as peças
+
+| Contrato | Arquivo | Implementações |
+|---|---|---|
+| `LLMProvider.complete(messages, system, tools)` | `backend/ego/llm/base.py` | fake, gemini, anthropic, ollama |
+| `MemoryStore.index / delete / search` | `backend/ego/memory/base.py` | inmemory (Solipsys em breve) |
+
+O loop de ferramentas da IA (pedir tool, executar, devolver resultado) fica nos serviços, não nos
+provedores, então funciona igual com qualquer modelo.
+
+## Como rodar
+
+Pré-requisitos: Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 20+.
+
+```powershell
+# Backend (porta 8000)
+cd backend
+copy .env.example .env      # ajuste provedor e chave
+uv sync                     # + --extra gemini e/ou --extra anthropic
+uv run uvicorn ego.main:app --reload --port 8000
+```
+
+```powershell
+# Frontend (porta 5173, repassa /api para o backend)
+cd frontend
+npm install
+npm run dev
+```
+
+Documentação interativa da API: http://localhost:8000/docs
+
+### Trocar de IA
+
+No `backend/.env`:
+
+```
+EGO_LLM_PROVIDER=gemini          # fake | gemini | anthropic | ollama
+EGO_LLM_MODEL=                   # vazio = padrão do provedor
+EGO_GEMINI_API_KEY=...
+```
+
+Instale o SDK correspondente com `uv sync --extra gemini` ou `uv sync --extra anthropic`.
+O Ollama não precisa de SDK.
+
+### Depois de mudar a API
+
+```powershell
+cd frontend
+npm run gen:api     # regenera src/api/openapi.json e schema.d.ts
+```
+
+### Testes e lint
+
+```powershell
+cd backend; uv run pytest; uv run ruff check .
+cd frontend; npm run build; npm run lint
+```
+
+## Roadmap
+
+- [x] **Fase 1, Fundação:** config, banco, contratos de IA e memória, notas com autosave e
+      reindexação, busca, frontend tipado.
+- [ ] **Fase 2, PDFs:** upload, extração por página, leitor.
+- [ ] **Fase 3, Chat:** RAG com citações clicáveis, streaming, conversas salvas, ferramentas
+      (`buscar_memoria`, `ler_fonte`, `propor_edicao`, `criar_nota`).
+- [ ] **Fase 4, Escrita assistida:** propostas de edição com aceitar/rejeitar.
+- [ ] **Fase 5, Âncoras e painel de evidências.**
+- [ ] **Adaptador Solipsys:** depende de a lib suportar substituir/apagar trechos por fonte,
+      filtrar busca por fonte e receber trechos já recortados com metadados livres.
+- [ ] Migrações com Alembic quando o schema estabilizar.
